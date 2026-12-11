@@ -71,10 +71,17 @@ The whole app works from the keyboard, in light and dark.
 
 ## Installation
 
-Luft 0.1.0 is on the [release page](https://github.com/MrGilfy/luft/releases/tag/v0.1.0), with
-`SHA256SUMS` to check the downloads against.
+**Windows** (64-bit, tested on Windows 11): download the installer,
+**[Luft-setup-x64.exe](https://github.com/MrGilfy/luft/releases/latest/download/Luft-setup-x64.exe)**,
+and run it. It installs for your user, without administrator rights, and brings the official
+Stockfish build along. The installer is not signed yet, so Windows SmartScreen shows "Windows
+protected your PC" on the first start: check the file against `SHA256SUMS` on the
+[release page](https://github.com/MrGilfy/luft/releases/latest), then choose **More info → Run
+anyway**. Signing is planned, see the [code signing policy](docs/code-signing.md). On the first
+start Luft asks whether it may check for updates once a day; it asks nothing before you answer.
 
-**Linux, Flatpak** (any distribution): download `luft-0.1.0-x86_64.flatpak` and install it with
+**Linux, Flatpak** (any distribution): download `luft-0.1.0-x86_64.flatpak` from the
+[release page](https://github.com/MrGilfy/luft/releases/latest) and install it with
 
 ```sh
 flatpak install --user ./luft-0.1.0-x86_64.flatpak
@@ -93,13 +100,6 @@ yay -S luft
 or with any other AUR helper. It builds Luft from this repository's source against the system's
 WebKitGTK. Stockfish is an optional dependency (`stockfish` in the AUR); any UCI engine can be
 chosen in Settings instead.
-
-**Windows** (64-bit, tested on Windows 11): download `Luft_0.1.0_x64-setup.exe` and run it. It
-installs for your user, without administrator rights, and brings the official Stockfish build
-along. The installer is not signed yet, so Windows SmartScreen shows "Windows protected your PC"
-on the first start: check the file against `SHA256SUMS`, then choose **More info → Run anyway**.
-Signing is planned, see the [code signing policy](docs/code-signing.md). On the first start
-Luft asks whether it may check for updates once a day; it asks nothing before you answer.
 
 **From source:** see [Building](#building).
 

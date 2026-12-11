@@ -66,7 +66,7 @@ git repository with a tag instead.
 
 `aur/PKGBUILD` is the package for the AUR: the same build as `arch/`, but from the release's
 source archive on GitHub (`archive/refs/tags/v<version>.tar.gz`). Steps for a release:
-[`docs/releasing.md`](../docs/releasing.md#linux).
+[`docs/releasing.md`](../docs/releasing.md#making-a-release-by-hand).
 
 ## License texts
 

@@ -1,7 +1,58 @@
-# Continuous integration and releases
+# Releases
 
-**Status: planned.** Nothing of this is set up yet; it is set up together with the first public
-release.
+**Status:** releases are made by hand: 0.1.0 was published on 2026-12-11. Continuous integration
+and signed Windows builds (below, from "Checks on every pull request") are planned and not set up
+yet.
+
+## Release files
+
+Every release carries these files, with these names:
+
+| File | What |
+| --- | --- |
+| `luft-<version>-x86_64.flatpak` | Flatpak bundle; the GNOME runtime comes from Flathub (`--runtime-repo`). |
+| `Luft_<version>_x64-setup.exe` | Windows installer, as Tauri names it. |
+| `Luft-setup-x64.exe` | **The same installer under a fixed name**, for the README's direct link `https://github.com/MrGilfy/luft/releases/latest/download/Luft-setup-x64.exe`. Attach it to every release, or the link breaks with the next one. |
+| `SHA256SUMS` | The SHA-256 of every file above (`sha256sum -c SHA256SUMS`). |
+
+## Making a release by hand
+
+1. **Version:** `Cargo.toml` (workspace), `app/package.json`, `app/src-tauri/tauri.conf.json`,
+   a `<release>` in `packaging/linux/io.github.mrgilfy.luft.metainfo.xml`, and a section in
+   `CHANGELOG.md`, all with the release date.
+2. **Commit and tag:** the release commit on `main`, an annotated tag `v<version>` on it.
+3. **Build from the tagged source** (a clean checkout of the tag), with `. packaging/release-env.sh`:
+   - Windows: as in [`building.md`](building.md) (`packaging/windows/fetch-stockfish.sh`, then
+     `npx tauri build --runner cargo-xwin --target x86_64-pc-windows-msvc`).
+   - Flatpak bundle:
+
+     ```sh
+     flatpak-builder --force-clean --state-dir=STATE --repo=REPO BUILD packaging/flatpak/io.github.mrgilfy.luft.yml
+     flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
+       REPO luft-VERSION-x86_64.flatpak io.github.mrgilfy.luft
+     ```
+
+   Then `publish/check.sh --binaries` on the installer, the bundle and the binaries inside them.
+4. **Files:** copy the installer to `Luft-setup-x64.exe`, write `SHA256SUMS` over all four.
+5. **Draft:** `gh release create v<version> --draft --verify-tag --title "Luft <version>"
+   --notes-file NOTES` with the four files; the notes are the version's section of
+   `CHANGELOG.md`. Install the bundle once (`flatpak install --user`) and look at the draft,
+   then publish it.
+6. **AUR** (`packaging/aur/`): after the release is public, download GitHub's archive of the tag
+   (`https://github.com/MrGilfy/luft/archive/refs/tags/v<version>.tar.gz`), put its sha256 into
+   `sha256sums`, run `makepkg --printsrcinfo > .SRCINFO`, build once with `makepkg`, and push
+   both files to `ssh://aur@aur.archlinux.org/luft.git`; then the same two files into
+   `packaging/aur/` here. The checksum must come from GitHub's archive: GitHub packs it itself,
+   so a local `git archive` gives a different file.
+
+### 0.1.0 (2026-12-11)
+
+Tag `v0.1.0`. Files: the Flatpak bundle, the unsigned installer built from Linux (cargo-xwin and
+NSIS), `Luft-setup-x64.exe` (added to the release afterwards, with `SHA256SUMS` renewed), and
+`SHA256SUMS`. AUR `luft 0.1.0-1` with the archive's sha256 `9b1dfa09…5340` (in
+`packaging/aur/`). Flathub: not submitted yet.
+
+# Planned: continuous integration and signed builds
 
 ## Checks on every pull request
 
@@ -29,8 +80,8 @@ cross-compiled, so Tauri's own NSIS is used.
    file.
 3. **Installer:** the NSIS installer is bundled with the signed `luft.exe` (`tauri bundle`), then
    signed the same way.
-4. **Release draft:** the signed installer and a `SHA256SUMS` file go into a release draft. It is
-   published by hand after a look at it.
+4. **Release draft:** the signed installer (also as `Luft-setup-x64.exe`), the Flatpak bundle
+   and `SHA256SUMS` go into a release draft. It is published by hand after a look at it.
 
 Safeguards:
 
@@ -59,19 +110,6 @@ Limits:
 
 ## Linux
 
-The Flatpak is built by Flathub from the tagged source (`packaging/flatpak/`); the AUR package
-builds the tagged source as well. Neither needs a step here beyond the tag.
-
-Until Flathub, a release also carries a Flatpak bundle, built from the tagged source:
-
-```sh
-flatpak-builder --force-clean --state-dir=STATE --repo=REPO BUILD packaging/flatpak/io.github.mrgilfy.luft.yml
-flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
-  REPO luft-VERSION-x86_64.flatpak io.github.mrgilfy.luft
-```
-
-**AUR** (`packaging/aur/PKGBUILD`): it builds GitHub's archive of the tag. After the tag is
-public, download that archive, put its sha256 into `sha256sums`, run `makepkg --printsrcinfo >
-.SRCINFO`, and push both files to `ssh://aur@aur.archlinux.org/luft.git`. GitHub makes the
-archive on request; its checksum has to be taken from the public archive, not from a local
-`git archive`.
+Once Luft is on Flathub, Flathub builds the Flatpak from the tagged source
+(`packaging/flatpak/`); the AUR package builds the tagged source as well. Until then the bundle
+is built as in "Making a release by hand".

@@ -16,9 +16,7 @@ makedepends=('cargo' 'nodejs' 'npm')
 optdepends=('stockfish: the engine for the analysis (or choose another UCI engine in Settings)')
 options=('!lto' '!debug')
 source=("$pkgname-$pkgver.tar.gz::https://github.com/MrGilfy/luft/archive/refs/tags/v$pkgver.tar.gz")
-# The archive's checksum goes into the AUR's copy of this file (the archive contains this file,
-# so it cannot be written here): docs/releasing.md.
-sha256sums=('SKIP')
+sha256sums=('9b1dfa09bf7f6670af2db87c06316b03b343be63522cfd87bc5d0f55bedb5340')
 
 prepare() {
   cd "$pkgname-$pkgver"
