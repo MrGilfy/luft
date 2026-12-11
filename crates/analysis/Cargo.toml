@@ -1,0 +1,14 @@
+[package]
+name = "luft-analysis"
+description = "Engine analysis of games: a pool of Stockfish processes, the cache rules, the review."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+luft-core.workspace = true
+luft-store.workspace = true
+shakmaty = "0.30.3"
+thiserror.workspace = true
+serde.workspace = true

@@ -1,0 +1,61 @@
+name: Bug report
+description: Something does not work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. Please leave out anything personal you would not want to be
+        public, such as account names or games you do not want to share.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to make it happen
+      placeholder: |
+        1. Open …
+        2. Click …
+        3. …
+  - type: input
+    id: version
+    attributes:
+      label: Luft version
+      description: Settings → Data → Version
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: Installed from
+      options:
+        - Windows installer
+        - Windows portable (ZIP)
+        - Flatpak
+        - AUR or Arch package
+        - Built from source
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System
+      placeholder: e.g. Fedora 43, GNOME, Wayland / Windows 11
+    validations:
+      required: true
+  - type: input
+    id: engine
+    attributes:
+      label: Engine
+      description: Settings → Engine, if the problem is about analysis.
+      placeholder: e.g. Stockfish 17.1
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots, PGN or log
+      description: A screenshot or the PGN of the game often helps. Lines from the log can go here too.

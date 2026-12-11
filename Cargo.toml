@@ -1,0 +1,24 @@
+[workspace]
+resolver = "3"
+members = ["crates/core", "crates/adapters", "crates/store", "crates/analysis", "app/src-tauri", "tools/ep-fit", "tools/explain-report", "tools/puzzle-report"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+
+[workspace.dependencies]
+luft-core = { path = "crates/core" }
+luft-adapters = { path = "crates/adapters" }
+luft-store = { path = "crates/store" }
+luft-analysis = { path = "crates/analysis" }
+serde = { version = "1", features = ["derive"] }
+toml = "1"
+directories = "6"
+thiserror = "2"
+tempfile = "3"
+
+[profile.dev.package."*"]
+# Faster dependencies in debug builds; our own crates stay debuggable.
+opt-level = 2

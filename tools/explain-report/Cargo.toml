@@ -1,0 +1,13 @@
+[package]
+name = "explain-report"
+description = "Development tool: prints the rule-based move explanations of analyzed games as Markdown."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+luft-core.workspace = true
+luft-store.workspace = true
+shakmaty = "0.30.3"
+serde_json = "1"

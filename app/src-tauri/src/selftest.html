@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Luft rule 2 self-test</title>
+<!-- Served by the rule 2 self-test build only (feature `rule2-selftest`), never shipped. It
+     checks from inside the page whether anything was put into it and shows the result. The one
+     thing it sends is the test message "rule 2 self-test" through WebView2's message channel
+     (on load and again after 3 s); the test build logs whether a view received it
+     (selftest.rs, luft.log). docs/fair-play.md -->
+<script>
+(() => {
+  // First thing on the page: count every script node that appears later.
+  const added = [];
+  new MutationObserver((records) => {
+    for (const r of records) for (const n of r.addedNodes) if (n.nodeName === "SCRIPT") added.push(n.src || "inline: " + n.textContent.slice(0, 60));
+    if (added.length && window.__show) window.__show();
+  }).observe(document, { childList: true, subtree: true });
+
+  const TAURI = ["__TAURI__", "__TAURI_INTERNALS__", "__TAURI_IIFE__", "__TAURI_EVENT_PLUGIN_INTERNALS__",
+    "__TAURI_POST_MESSAGE__", "__TAURI_METADATA__", "__TAURI_OS_PLUGIN_INTERNALS__", "isTauri", "ipc"];
+
+  function check() {
+    const results = [];
+    const add = (name, ok, detail) => results.push({ name, ok, detail });
+
+    const own = Object.getOwnPropertyNames(window);
+    const found = TAURI.filter((n) => n in window);
+    const named = own.filter((n) => /tauri|wry/i.test(n) && !found.includes(n));
+    add("No Tauri or wry objects (" + TAURI.join(", ") + ")", found.length + named.length === 0, found.concat(named).join(", ") || "none found");
+
+    const cw = window.chrome && window.chrome.webview;
+    if (cw) {
+      let threw = false, why = "";
+      try { cw.postMessage("rule 2 self-test"); } catch (e) { threw = true; why = String(e && e.message || e); }
+      // Runtime 158 does not throw as documented (2026-12-10), so receipt is what counts: the
+      // test build logs every message a view receives. ok = null: decided in luft.log.
+      add("WebView2 message channel closed", threw ? true : null, threw
+        ? "postMessage throws: " + why
+        : "postMessage did not throw. Decided in luft.log: a play view must have no line \"WEB MESSAGE RECEIVED\"; the cross-check window must have one.");
+    } else {
+      add("WebView2 message channel closed", true, "no chrome.webview on this system");
+    }
+
+    const wk = window.webkit && window.webkit.messageHandlers;
+    const handler = wk && ["ipc", "__tauri", "tauri"].filter((n) => { try { return !!wk[n]; } catch { return false; } });
+    add("No WebKit message handler (webkit.messageHandlers.ipc)", !handler || handler.length === 0, handler && handler.length ? handler.join(", ") : "none");
+
+    add("Not under automation (navigator.webdriver is false)", navigator.webdriver !== true, String(navigator.webdriver));
+
+    const scripts = document.scripts.length;
+    add("Only the page's own script (one <script>, none added)", scripts === 1 && added.length === 0,
+      scripts + " script element(s); added later: " + (added.length ? added.join(" | ") : "none"));
+
+    // Names on this window that a fresh, empty frame of the same browser does not have.
+    const frame = document.getElementById("baseline");
+    const base = new Set(Object.getOwnPropertyNames(frame.contentWindow));
+    const extra = own.filter((n) => !base.has(n) && !/^\d+$/.test(n) && n !== "__show");
+    add("No extra global names compared with an empty frame", extra.length === 0, extra.join(", ") || "none");
+    return results;
+  }
+
+  window.__show = () => {
+    const results = check();
+    const pass = results.every((r) => r.ok !== false);
+    const open = results.some((r) => r.ok === null);
+    const verdict = document.getElementById("verdict");
+    verdict.textContent = pass ? "PASS" : "FAIL";
+    verdict.className = pass ? "pass" : "fail";
+    document.getElementById("note").textContent = open ? "One check (→) is decided in luft.log, not on this page." : "";
+    // Text only (no innerHTML): a name like "<script>" must never become an element.
+    const list = document.getElementById("list");
+    list.replaceChildren(...results.map((r) => {
+      const li = document.createElement("li");
+      li.className = r.ok === null ? "log" : r.ok ? "ok" : "bad";
+      const b = document.createElement("b");
+      b.textContent = (r.ok === null ? "→ " : r.ok ? "✓ " : "✗ ") + r.name;
+      const span = document.createElement("span");
+      span.textContent = r.detail;
+      li.append(b, document.createElement("br"), span);
+      return li;
+    }));
+    document.getElementById("when").textContent = "checked " + new Date().toLocaleTimeString() + " · " + location.href + " · " + navigator.userAgent;
+  };
+  addEventListener("load", () => { window.__show(); setTimeout(window.__show, 3000); });
+})();
+</script>
+<style>
+  body { font: 16px/1.45 system-ui, sans-serif; margin: 32px; background: #f6f3ee; color: #1f1c19; }
+  #verdict { font: 700 96px/1 system-ui, sans-serif; margin: 0 0 8px; }
+  .pass { color: #2f7d4f; } .fail { color: #b3261e; }
+  ul { list-style: none; padding: 0; } li { margin: 0 0 12px; } li span { color: #5b544c; font-size: 14px; word-break: break-all; }
+  li.bad b { color: #b3261e; } li.log b, #note { color: #8a5a00; } #note { font-weight: 700; }
+  #when { color: #5b544c; font-size: 12px; word-break: break-all; }
+  iframe { display: none; }
+</style>
+</head>
+<body>
+<p id="verdict">…</p>
+<p id="note"></p>
+<p>Luft's rule 2 self-test: checks from inside the page whether anything was put into it. The only thing it sends is a test message through WebView2's message channel; luft.log shows whether it arrived.</p>
+<ul id="list"></ul>
+<p id="when"></p>
+<iframe id="baseline" src="about:blank"></iframe>
+</body>
+</html>

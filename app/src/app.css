@@ -1,0 +1,13 @@
+/* App-level additions to design/system/components.css. Tokens only, no raw colors. */
+
+:root {
+  /* @fontsource-variable registers the family under this name. */
+  --font-display: "Fraunces Variable", "Fraunces", Georgia, serif;
+}
+
+body { overflow: hidden; user-select: none; }
+#app { height: 100%; }
+
+/* Icon buttons get their tooltip from `title`; keep focus visible for keyboard users. */
+.nav-item { cursor: pointer; border: 0; background: none; width: 100%; font: inherit; text-align: left; }
+.nav-item:focus-visible, .btn:focus-visible, .seg button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }

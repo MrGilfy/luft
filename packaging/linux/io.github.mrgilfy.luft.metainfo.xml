@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.mrgilfy.luft</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>Luft</name>
+  <summary>Review your chess games and train on your own computer</summary>
+  <developer id="io.github.mrgilfy">
+    <name>MrGilfy</name>
+  </developer>
+  <description>
+    <p>
+      Luft is a calm desktop companion for chess players. It reviews your finished games with an
+      engine on your own computer and helps you train on what they show.
+    </p>
+    <ul>
+      <li>Game review: accuracy, move classes, key moments and explanations in plain words</li>
+      <li>Puzzles from your own mistakes and from the Lichess puzzle database</li>
+      <li>Endgame practice against perfect play from endgame tables</li>
+      <li>An opening library and a repertoire built from your games</li>
+      <li>Insights into your play over time</li>
+    </ul>
+    <p>
+      Your games come from your chess.com and Lichess accounts through their public interfaces, or
+      from PGN files. You play on the sites themselves, in their own browser view. Analysis and
+      training only ever use finished games.
+    </p>
+    <p>
+      Everything stays on your computer: no account, no telemetry. The Stockfish engine comes with
+      the app.
+    </p>
+  </description>
+  <launchable type="desktop-id">io.github.mrgilfy.luft.desktop</launchable>
+  <url type="homepage">https://github.com/MrGilfy/luft</url>
+  <url type="bugtracker">https://github.com/MrGilfy/luft/issues</url>
+  <url type="vcs-browser">https://github.com/MrGilfy/luft</url>
+  <categories>
+    <category>Game</category>
+    <category>BoardGame</category>
+  </categories>
+  <branding>
+    <color type="primary" scheme_preference="light">#b9cfde</color>
+    <color type="primary" scheme_preference="dark">#2c4656</color>
+  </branding>
+  <requires>
+    <display_length compare="ge">768</display_length>
+  </requires>
+  <supports>
+    <control>keyboard</control>
+    <control>pointing</control>
+  </supports>
+  <content_rating type="oars-1.1">
+    <!-- The embedded play pages have the platforms' own moderated chat. -->
+    <content_attribute id="social-chat">mild</content_attribute>
+  </content_rating>
+  <releases>
+    <release version="0.1.0" date="2026-12-11">
+      <url type="details">https://github.com/MrGilfy/luft/releases/tag/v0.1.0</url>
+      <description>
+        <p>The first release: game review with Stockfish, puzzles from your own mistakes, openings, endgames and insights.</p>
+      </description>
+    </release>
+  </releases>
+</component>

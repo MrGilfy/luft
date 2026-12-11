@@ -1,0 +1,14 @@
+/target
+node_modules/
+dist/
+
+# Written by `tauri dev`
+app/src-tauri/*.blob
+
+# makepkg output
+/packaging/arch/src/
+/packaging/arch/pkg/
+/packaging/arch/*.pkg.tar.*
+
+# The official Stockfish build for the Windows installer (packaging/windows/fetch-stockfish.sh)
+/packaging/windows/stockfish/

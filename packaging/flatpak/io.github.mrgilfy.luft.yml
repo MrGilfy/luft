@@ -1,0 +1,99 @@
+# Flatpak manifest for Luft. Built offline: the Cargo and npm
+# dependencies come from cargo-sources.json and node-sources.json, made with
+# flatpak-builder-tools (see packaging/flatpak/README.md).
+id: io.github.mrgilfy.luft
+runtime: org.gnome.Platform
+runtime-version: '51'
+sdk: org.gnome.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+  - org.freedesktop.Sdk.Extension.node24
+command: luft
+finish-args:
+  # The platforms' APIs, the play pages, the puzzle and table downloads.
+  - --share=network
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  # Move sounds.
+  - --socket=pulseaudio
+  # No filesystem access: PGN files, an own engine and the Syzygy folder come through the
+  # file chooser portal.
+
+modules:
+  # Stockfish, a separate program spoken to over UCI (GPL-3.0-or-later). One universal binary
+  # that picks the best build for the CPU at start (and avx2 instead of bmi2 on AMD before
+  # Zen 3); the default network is fetched as a source so the build stays offline.
+  - name: stockfish
+    buildsystem: simple
+    build-options:
+      # The universal build renames each slice's symbols; debug info (-g, the SDK's default)
+      # then keeps references the linker cannot resolve. Hardening stays.
+      no-debuginfo: true
+      cxxflags: -O2 -pipe -Wp,-D_FORTIFY_SOURCE=3 -fstack-protector-strong -fstack-clash-protection
+      cxxflags-override: true
+      arch:
+        x86_64:
+          env:
+            STOCKFISH_ARCH: x86-64-universal
+        aarch64:
+          env:
+            STOCKFISH_ARCH: arm64-universal
+    build-commands:
+      - make -C src -j${FLATPAK_BUILDER_N_JOBS} build ARCH=${STOCKFISH_ARCH} COMP=gcc
+      - install -Dm755 src/stockfish /app/bin/stockfish
+      - install -Dm644 Copying.txt /app/share/licenses/io.github.mrgilfy.luft/stockfish/Copying.txt
+      - install -Dm644 AUTHORS /app/share/licenses/io.github.mrgilfy.luft/stockfish/AUTHORS
+    sources:
+      - type: archive
+        url: https://github.com/official-stockfish/Stockfish/archive/refs/tags/sf_19.tar.gz
+        sha256: 519b653d0d1ffb96531d982ccbe5c6a19425e8388e0e3c2f70f34b424ab32d76
+      - type: file
+        url: https://tests.stockfishchess.org/api/nn/nn-1a298aa575a0.nnue
+        sha256: 1a298aa575a085434d29027978dc36867fe9c5bcea9376654b7a8eba1e52dfc2
+        dest: src
+
+  - name: luft
+    buildsystem: simple
+    build-options:
+      append-path: /usr/lib/sdk/rust-stable/bin:/usr/lib/sdk/node24/bin
+      env:
+        CARGO_HOME: /run/build/luft/cargo
+        CARGO_NET_OFFLINE: 'true'
+        XDG_CACHE_HOME: /run/build/luft/flatpak-node/cache
+        npm_config_cache: /run/build/luft/flatpak-node/npm-cache
+        npm_config_offline: 'true'
+    build-commands:
+      - cd app && npm ci --offline
+      # Builds the UI (vite) and the release binary; no bundle (installed by hand below). The
+      # release environment remaps the build's source paths in the binary.
+      - bash -c '. packaging/release-env.sh && cd app && npx --offline tauri build --no-bundle'
+      - install -Dm755 target/release/luft /app/bin/luft
+      - install -Dm644 packaging/linux/io.github.mrgilfy.luft.desktop /app/share/applications/io.github.mrgilfy.luft.desktop
+      - install -Dm644 packaging/linux/io.github.mrgilfy.luft.metainfo.xml /app/share/metainfo/io.github.mrgilfy.luft.metainfo.xml
+      - install -Dm644 packaging/icons/io.github.mrgilfy.luft.svg /app/share/icons/hicolor/scalable/apps/io.github.mrgilfy.luft.svg
+      - install -Dm644 packaging/icons/io.github.mrgilfy.luft-symbolic.svg /app/share/icons/hicolor/symbolic/apps/io.github.mrgilfy.luft-symbolic.svg
+      - |
+        for size in 16 32 64 128 256 512; do
+          install -Dm644 packaging/icons/hicolor/${size}x${size}/apps/io.github.mrgilfy.luft.png \
+            /app/share/icons/hicolor/${size}x${size}/apps/io.github.mrgilfy.luft.png
+        done
+      - install -Dm644 LICENSE /app/share/licenses/io.github.mrgilfy.luft/LICENSE
+      - install -Dm644 THIRD-PARTY-NOTICES.md /app/share/licenses/io.github.mrgilfy.luft/THIRD-PARTY-NOTICES.md
+      - install -Dm644 THIRD-PARTY-LICENSES.txt /app/share/licenses/io.github.mrgilfy.luft/THIRD-PARTY-LICENSES.txt
+    sources:
+      # Local builds take the working tree; for Flathub this becomes a git source with a tag
+      # and its commit.
+      - type: dir
+        path: ../..
+        skip:
+          - .git
+          - target
+          - app/node_modules
+          - app/dist
+          - tests
+          - prototype
+          - packaging/flatpak/.flatpak-builder
+      - cargo-sources.json
+      - node-sources.json

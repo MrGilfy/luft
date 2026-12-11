@@ -1,0 +1,21 @@
+[package]
+name = "luft-store"
+description = "SQLite storage for games, analysis results and training progress."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+luft-core.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+# SQLite compiled in (public domain), so every platform runs the same version.
+rusqlite = { version = "0.43.0", features = ["bundled"] }
+serde_json = "1"
+# The Lichess puzzle database is a CSV file.
+csv = "1.4"
+
+[dev-dependencies]
+tempfile.workspace = true
+zstd = "0.14.5"

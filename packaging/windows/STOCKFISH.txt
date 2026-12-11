@@ -1,0 +1,20 @@
+Stockfish 19, shipped with Luft for Windows
+===========================================
+
+Luft runs Stockfish as a separate program (stockfish.exe next to luft.exe) and talks to it
+through the UCI protocol; Stockfish is not part of Luft's own program. Another UCI engine can be
+chosen in Luft's Settings.
+
+This is the official, unchanged build of Stockfish 19 from the Stockfish project:
+  stockfish-windows-x86-64-universal.zip
+  https://github.com/official-stockfish/Stockfish/releases/tag/sf_19
+  sha256 3c8bf1f9ea66a09350a40df4f632288285ac206d99f33ab5842c408fc30b48a7
+
+Stockfish is free software under the GNU General Public License version 3 (Copying.txt in this
+folder); its authors are listed in AUTHORS.
+
+Source code of exactly this version: the tag sf_19 of the Stockfish repository,
+  https://github.com/official-stockfish/Stockfish/tree/sf_19
+  https://github.com/official-stockfish/Stockfish/archive/refs/tags/sf_19.tar.gz
+  sha256 519b653d0d1ffb96531d982ccbe5c6a19425e8388e0e3c2f70f34b424ab32d76
+The same source archive is attached to each Luft release that ships this build.

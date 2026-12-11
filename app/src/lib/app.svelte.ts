@@ -1,0 +1,121 @@
+// App-wide UI state: current screen, chosen platform, open overlays.
+
+import { inApp, type Platform, type StartScreen } from "./ipc";
+
+export type Screen = "play" | "review" | "puzzles" | "openings" | "insights" | "settings";
+
+const SCREENS: Screen[] = ["play", "review", "puzzles", "openings", "insights", "settings"];
+const LAST_KEY = "luft.last";
+
+/** The screen and play platform to open with (setting "Start screen"). Design checks in a plain
+ *  browser may start on another screen: `?screen=review`. */
+export function startAt(start: StartScreen, last: { screen?: unknown; platform?: unknown } | null): { screen: Screen; platform: Platform } {
+  if (!inApp && import.meta.env.DEV && typeof location !== "undefined") {
+    const wanted = new URLSearchParams(location.search).get("screen");
+    if (wanted) return { screen: wanted as Screen, platform: "chesscom" };
+  }
+  if (start === "play-lichess") return { screen: "play", platform: "lichess" };
+  if (start === "last" && last) {
+    const platform: Platform = last.platform === "lichess" ? "lichess" : "chesscom";
+    // Settings is a place to visit, not to start in.
+    const screen = SCREENS.includes(last.screen as Screen) && last.screen !== "settings" ? (last.screen as Screen) : "play";
+    return { screen, platform };
+  }
+  return { screen: "play", platform: "chesscom" };
+}
+
+function readLast(): { screen?: unknown; platform?: unknown } | null {
+  try {
+    const raw = localStorage.getItem(LAST_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Design checks in a plain browser may open a review directly: `?screen=review&review=1`. */
+function devReviewId(): number | null {
+  if (!inApp && import.meta.env.DEV && typeof location !== "undefined") {
+    const id = Number(new URLSearchParams(location.search).get("review"));
+    if (id) return id;
+  }
+  return null;
+}
+
+/** The categories of Settings, in the order of its list (review before the release, 2026-12-09). */
+export const SETTINGS_SECTIONS = ["accounts", "games", "engine", "analysis", "review", "puzzles", "openings", "endgames", "appearance", "sound", "data"] as const;
+export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
+const SECTION_KEY = "luft.settingsSection";
+
+/** The Settings category last chosen (kept like the last screen, in the UI's local storage).
+ *  Design checks in a plain browser may pick one: `?screen=settings&section=engine`. */
+function readSection(): SettingsSection {
+  let wanted: string | null = null;
+  if (!inApp && import.meta.env.DEV && typeof location !== "undefined") wanted = new URLSearchParams(location.search).get("section");
+  try {
+    wanted ??= localStorage.getItem(SECTION_KEY);
+  } catch {
+    // Storage unavailable: the first category.
+  }
+  return SETTINGS_SECTIONS.includes(wanted as SettingsSection) ? (wanted as SettingsSection) : "accounts";
+}
+
+class AppStore {
+  screen = $state<Screen>("play");
+  platform = $state<Platform>("chesscom");
+  /** The game open in the review (Review area); `null` shows the game list. */
+  reviewId = $state<number | null>(devReviewId());
+
+  /** Opens the start screen (once, after the settings are loaded). */
+  begin(start: StartScreen) {
+    const at = startAt(start, readLast());
+    this.screen = at.screen;
+    this.platform = at.platform;
+  }
+
+  /** Remembers the screen and platform for "Start screen: Last used". */
+  remember() {
+    try {
+      localStorage.setItem(LAST_KEY, JSON.stringify({ screen: this.screen, platform: this.platform }));
+    } catch {
+      // Storage unavailable: the next start uses the default.
+    }
+  }
+
+  go(screen: Screen) {
+    this.screen = screen;
+  }
+
+  settingsSection = $state<SettingsSection>(readSection());
+
+  /** Shows a Settings category (and remembers it); with `open`, goes to Settings too. */
+  showSettings(section: SettingsSection, open = true) {
+    this.settingsSection = section;
+    try {
+      localStorage.setItem(SECTION_KEY, section);
+    } catch {
+      // Storage unavailable: the choice lasts until the app closes.
+    }
+    if (open) this.screen = "settings";
+  }
+
+  /** A move to open the review at (half-moves from the game's start), once. */
+  reviewPly = $state<number | null>(null);
+
+  openReview(id: number, ply: number | null = null) {
+    this.reviewId = id;
+    this.reviewPly = ply;
+    this.screen = "review";
+  }
+
+  closeReview() {
+    this.reviewId = null;
+  }
+
+  playOn(platform: Platform) {
+    this.platform = platform;
+    this.screen = "play";
+  }
+}
+
+export const app = new AppStore();

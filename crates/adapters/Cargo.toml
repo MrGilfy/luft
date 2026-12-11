@@ -1,0 +1,21 @@
+[package]
+name = "luft-adapters"
+description = "Platform adapters (chess.com PubAPI, Lichess API) behind luft-core's adapter interface."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+luft-core.workspace = true
+serde.workspace = true
+serde_json = "1"
+# Blocking HTTP with rustls; requests are made one at a time from a background thread.
+# Certificates are checked against the system's trust store (platform verifier) instead of a
+# bundled CA list, so no extra data license is shipped and distro CA updates apply.
+ureq = { version = "3.5.2", default-features = false, features = ["rustls-no-provider", "platform-verifier", "gzip"] }
+# Crypto provider for rustls (ring), handed to ureq explicitly.
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+
+[dev-dependencies]
+tempfile.workspace = true

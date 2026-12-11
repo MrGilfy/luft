@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Luft
+Comment=Review your finished chess games and train on your own computer
+Exec=luft
+Icon=io.github.mrgilfy.luft
+Terminal=false
+Categories=Game;BoardGame;
+Keywords=chess;review;analysis;engine;puzzles;openings;endgames;
+StartupNotify=true

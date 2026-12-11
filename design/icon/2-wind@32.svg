@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <!-- Variant 2 drawn for 32 px: three lines of air, 2 px wide on whole pixels, 2 px apart. -->
+  <defs><clipPath id="tile"><rect x="4" y="3" width="24" height="24" rx="4"/></clipPath></defs>
+  <rect x="4" y="4" width="24" height="24" rx="4" fill="#b97a26"/>
+  <g clip-path="url(#tile)">
+    <rect x="4" y="3" width="24" height="24" fill="#e3a23b"/>
+    <rect x="16" y="3" width="12" height="12" fill="#9c6a3c"/>
+    <rect x="4" y="15" width="12" height="12" fill="#9c6a3c"/>
+  </g>
+  <g fill="none" stroke="#f7eedc" stroke-width="2" stroke-linecap="round">
+    <path d="M8 11 H13 A2.5 2.5 0 1 0 10.65 7.64"/>
+    <path d="M7 15 H22 A2.5 2.5 0 1 0 19.65 11.64"/>
+    <path d="M11 19 H18 A2.5 2.5 0 1 1 15.65 22.36"/>
+  </g>
+</svg>

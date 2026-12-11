@@ -1,0 +1,828 @@
+{
+  "_about": "The Library's openings. Names and moves of variations come from the Lichess chess-openings data (CC0) next to this file. Per opening: root, the moves that make it (its card's position); main, the main line shown and learned; text, our own short note, written for Luft, nothing copied; claims, every move the text names, with a position. tools/library-check/check.mjs checks every main-line move and every claim with Stockfish. covers: data names whose lines are its variations.",
+  "openings": [
+    {
+      "id": "italian",
+      "name": "Italian Game",
+      "side": "white",
+      "root": "1. e4 e5 2. Nf3 Nc6 3. Bc4",
+      "main": "1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. c3 Nf6 5. d3 d6 6. O-O O-O 7. Re1 a6 8. Bb3 Ba7 9. h3",
+      "text": "White develops quickly and aims the bishop from c4 at f7. With c3 and d3 the centre stays closed at first: both sides finish developing, White keeps d4 in reserve and often brings the knight from b1 round to the kingside.",
+      "claims": [
+        {
+          "line": "1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. c3 Nf6 5. d3 d6 6. O-O O-O 7. Re1 a6 8. Bb3 Ba7",
+          "move": "Nbd2"
+        }
+      ],
+      "covers": [
+        "Italian Game"
+      ]
+    },
+    {
+      "id": "ruy-lopez",
+      "name": "Ruy Lopez",
+      "side": "white",
+      "root": "1. e4 e5 2. Nf3 Nc6 3. Bb5",
+      "main": "1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 d6 8. c3 O-O 9. h3",
+      "text": "The bishop on b5 attacks the knight that defends e5, and the pressure builds slowly. White prepares d4 with c3 and h3 and keeps the bishop on b3, aimed at f7.",
+      "claims": [
+        {
+          "line": "1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 d6 8. c3 O-O 9. h3 Na5 10. Bc2 c5",
+          "move": "d4"
+        }
+      ],
+      "covers": [
+        "Ruy Lopez"
+      ]
+    },
+    {
+      "id": "scotch",
+      "name": "Scotch Game",
+      "side": "white",
+      "root": "1. e4 e5 2. Nf3 Nc6 3. d4",
+      "main": "1. e4 e5 2. Nf3 Nc6 3. d4 exd4 4. Nxd4 Nf6 5. Nxc6 bxc6 6. e5 Qe7 7. Qe2 Nd5 8. c4 Ba6 9. b3",
+      "text": "White opens the centre on move three and trades off Black's e-pawn. The game becomes open early; in the main line e5 and c4 chase Black's knight while White develops.",
+      "claims": [
+        {
+          "line": "1. e4 e5 2. Nf3 Nc6 3. d4 exd4 4. Nxd4 Nf6 5. Nxc6 bxc6",
+          "move": "e5"
+        },
+        {
+          "line": "1. e4 e5 2. Nf3 Nc6 3. d4 exd4 4. Nxd4 Nf6 5. Nxc6 bxc6 6. e5 Qe7 7. Qe2 Nd5",
+          "move": "c4"
+        }
+      ],
+      "covers": [
+        "Scotch Game"
+      ]
+    },
+    {
+      "id": "four-knights",
+      "name": "Four Knights Game",
+      "side": "white",
+      "root": "1. e4 e5 2. Nf3 Nc6 3. Nc3 Nf6",
+      "main": "1. e4 e5 2. Nf3 Nc6 3. Nc3 Nf6 4. d4 exd4 5. Nxd4 Bb4 6. Nxc6 bxc6 7. Bd3 d5 8. exd5 cxd5 9. O-O O-O 10. Bg5 c6",
+      "text": "Both sides bring out their knights first. White then chooses between the quiet 4.Bb5 and opening the centre with 4.d4; the play is classical and rarely sharp.",
+      "claims": [
+        {
+          "line": "1. e4 e5 2. Nf3 Nc6 3. Nc3 Nf6",
+          "move": "Bb5"
+        },
+        {
+          "line": "1. e4 e5 2. Nf3 Nc6 3. Nc3 Nf6",
+          "move": "d4"
+        }
+      ],
+      "covers": [
+        "Four Knights Game"
+      ]
+    },
+    {
+      "id": "vienna",
+      "name": "Vienna Game",
+      "side": "white",
+      "root": "1. e4 e5 2. Nc3",
+      "main": "1. e4 e5 2. Nc3 Nf6 3. g3 d5 4. exd5 Nxd5 5. Bg2 Nxc3 6. bxc3 Bd6 7. Ne2 O-O 8. O-O",
+      "text": "White brings out the queen's knight before the king's knight and keeps the f-pawn free. White can push f4 in gambit style or play quietly with g3 and Bg2.",
+      "claims": [
+        {
+          "line": "1. e4 e5 2. Nc3 Nf6",
+          "move": "f4"
+        },
+        {
+          "line": "1. e4 e5 2. Nc3 Nf6",
+          "move": "g3"
+        }
+      ],
+      "covers": [
+        "Vienna Game"
+      ]
+    },
+    {
+      "id": "kings-gambit",
+      "name": "King's Gambit",
+      "side": "white",
+      "root": "1. e4 e5 2. f4",
+      "main": "1. e4 e5 2. f4 exf4 3. Nf3 Nf6 4. e5 Nh5 5. Qe2 Be7 6. d4 O-O",
+      "text": "White gives the f-pawn to open the f-file and build a big centre with d4. The play is sharp; Black can take the pawn or decline it, for example with ...d5.",
+      "claims": [
+        {
+          "line": "1. e4 e5 2. f4 exf4 3. Nf3 Nf6 4. e5 Nh5 5. Qe2 Be7",
+          "move": "d4"
+        },
+        {
+          "line": "1. e4 e5 2. f4",
+          "move": "d5"
+        }
+      ],
+      "covers": [
+        "King's Gambit",
+        "King's Gambit Accepted",
+        "King's Gambit Declined"
+      ]
+    },
+    {
+      "id": "bishops-opening",
+      "name": "Bishop's Opening",
+      "side": "white",
+      "root": "1. e4 e5 2. Bc4",
+      "main": "1. e4 e5 2. Bc4 Nf6 3. d3 Bc5 4. Nf3 d6 5. c3 O-O 6. O-O c6 7. Bb3 a5 8. a4",
+      "text": "White develops the bishop first and keeps the knight's options open. With d3 the centre stays solid, and after Nf3 the game often reaches an Italian Game.",
+      "claims": [
+        {
+          "line": "1. e4 e5 2. Bc4 Nf6",
+          "move": "d3"
+        }
+      ],
+      "covers": [
+        "Bishop's Opening"
+      ]
+    },
+    {
+      "id": "ponziani",
+      "name": "Ponziani Opening",
+      "side": "white",
+      "root": "1. e4 e5 2. Nf3 Nc6 3. c3",
+      "main": "1. e4 e5 2. Nf3 Nc6 3. c3 Nf6 4. d4 Nxe4 5. d5 Nb8 6. Bd3 Nc5 7. Nxe5 Nxd3+ 8. Nxd3 Be7",
+      "text": "White prepares d4 with c3, so that a pawn can take back on d4. Black's most direct answers hit e4 at once with ...Nf6 or ...d5.",
+      "claims": [
+        {
+          "line": "1. e4 e5 2. Nf3 Nc6 3. c3 Nf6",
+          "move": "d4"
+        },
+        {
+          "line": "1. e4 e5 2. Nf3 Nc6 3. c3",
+          "move": "Nf6"
+        },
+        {
+          "line": "1. e4 e5 2. Nf3 Nc6 3. c3",
+          "move": "d5"
+        }
+      ],
+      "covers": [
+        "Ponziani Opening"
+      ]
+    },
+    {
+      "id": "danish",
+      "name": "Danish Gambit",
+      "side": "white",
+      "root": "1. e4 e5 2. d4 exd4 3. c3",
+      "main": "1. e4 e5 2. d4 exd4 3. c3 dxc3 4. Bc4 cxb2 5. Bxb2 Nf6 6. Nc3 Bb4",
+      "text": "White offers two pawns for fast development and open lines against Black's king. Black can accept and develop quickly, or decline at once with ...d5.",
+      "claims": [
+        {
+          "line": "1. e4 e5 2. d4 exd4 3. c3",
+          "move": "d5"
+        }
+      ],
+      "covers": [
+        "Danish Gambit",
+        "Center Game: Danish Gambit"
+      ]
+    },
+    {
+      "id": "center-game",
+      "name": "Center Game",
+      "side": "white",
+      "root": "1. e4 e5 2. d4 exd4 3. Qxd4",
+      "main": "1. e4 e5 2. d4 exd4 3. Qxd4 Nc6 4. Qe3 Nf6 5. Nc3 Bb4 6. Bd2 O-O 7. O-O-O Re8",
+      "text": "White opens the centre at once and takes back with the queen, which has to move again after ...Nc6. White often castles queenside and plays for an attack.",
+      "claims": [
+        {
+          "line": "1. e4 e5 2. d4 exd4 3. Qxd4",
+          "move": "Nc6"
+        }
+      ],
+      "covers": [
+        "Center Game"
+      ]
+    },
+    {
+      "id": "london",
+      "name": "London System",
+      "side": "white",
+      "root": "1. d4 d5 2. Bf4",
+      "main": "1. d4 d5 2. Bf4 Nf6 3. e3 e6 4. Nf3 c5 5. c3 Nc6 6. Nbd2 Bd6 7. Bg3 O-O 8. Bd3",
+      "text": "More a set-up than a line: the bishop goes to f4 before e3 shuts it in, then e3, c3, Nf3, Nbd2 and Bd3 follow against most replies. Later White plays Ne5 or e4, depending on what Black does.",
+      "claims": [
+        {
+          "line": "1. d4 d5 2. Bf4 Nf6 3. e3 e6 4. Nf3 c5 5. c3 Nc6 6. Nbd2 Bd6 7. Bg3 O-O 8. Bd3 b6 9. O-O Bb7",
+          "move": "Ne5"
+        },
+        {
+          "line": "1. d4 d5 2. Bf4 Nf6 3. e3 e6 4. Nf3 c5 5. c3 Nc6 6. Nbd2 Bd6 7. Bg3 O-O 8. Bd3 b6",
+          "move": "e4"
+        }
+      ],
+      "covers": [
+        "London System",
+        "Queen's Pawn Game: London System"
+      ]
+    },
+    {
+      "id": "queens-gambit",
+      "name": "Queen's Gambit",
+      "side": "white",
+      "root": "1. d4 d5 2. c4",
+      "main": "1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. Bg5 Be7 5. e3 O-O 6. Nf3 Nbd7 7. Rc1 c6 8. Bd3 dxc4 9. Bxc4 Nd5",
+      "text": "White offers the c-pawn to pull Black's d-pawn away from the centre. Most players decline with ...e6 or ...c6 and hold d5; White then puts pressure on it with Bg5 and play on the c-file.",
+      "claims": [
+        {
+          "line": "1. d4 d5 2. c4 e6 3. Nc3 Nf6",
+          "move": "Bg5"
+        },
+        {
+          "line": "1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. Bg5 Be7 5. e3 O-O 6. Nf3 Nbd7",
+          "move": "Rc1"
+        }
+      ],
+      "covers": [
+        "Queen's Gambit",
+        "Queen's Gambit Declined",
+        "Queen's Gambit Accepted"
+      ]
+    },
+    {
+      "id": "catalan",
+      "name": "Catalan Opening",
+      "side": "white",
+      "root": "1. d4 Nf6 2. c4 e6 3. g3",
+      "main": "1. d4 Nf6 2. c4 e6 3. g3 d5 4. Bg2 Be7 5. Nf3 O-O 6. O-O dxc4 7. Qc2 a6 8. a4 Bd7 9. Qxc4 Bc6",
+      "text": "A Queen's Gambit with the bishop on g2, aimed along the long diagonal at Black's queenside. If Black takes on c4, White usually wins the pawn back and keeps lasting pressure.",
+      "claims": [],
+      "covers": [
+        "Catalan Opening"
+      ]
+    },
+    {
+      "id": "colle",
+      "name": "Colle System",
+      "side": "white",
+      "root": "1. d4 d5 2. Nf3 Nf6 3. e3",
+      "main": "1. d4 d5 2. Nf3 Nf6 3. e3 e6 4. Bd3 c5 5. c3 Nc6 6. Nbd2 Bd6 7. O-O O-O 8. dxc5 Bxc5 9. e4",
+      "text": "A quiet set-up with e3, Bd3, c3 and Nbd2. White then prepares e4 to open lines for the bishop on d3, aimed at Black's king.",
+      "claims": [],
+      "covers": [
+        "Queen's Pawn Game: Colle System"
+      ]
+    },
+    {
+      "id": "trompowsky",
+      "name": "Trompowsky Attack",
+      "side": "white",
+      "root": "1. d4 Nf6 2. Bg5",
+      "main": "1. d4 Nf6 2. Bg5 e6 3. e4 h6 4. Bxf6 Qxf6 5. Nc3 d6 6. Qd2 g5",
+      "text": "White attacks the knight on f6 on move two and may take it to spoil Black's pawns. It avoids much main-line theory; Black often answers with ...Ne4 or ...e6.",
+      "claims": [
+        {
+          "line": "1. d4 Nf6 2. Bg5",
+          "move": "Ne4"
+        },
+        {
+          "line": "1. d4 Nf6 2. Bg5",
+          "move": "e6"
+        }
+      ],
+      "covers": [
+        "Trompowsky Attack"
+      ]
+    },
+    {
+      "id": "torre",
+      "name": "Torre Attack",
+      "side": "white",
+      "root": "1. d4 Nf6 2. Nf3 e6 3. Bg5",
+      "main": "1. d4 Nf6 2. Nf3 e6 3. Bg5 c5 4. e3 Be7 5. Nbd2 b6 6. c3 Bb7 7. Bd3 O-O 8. O-O d6",
+      "text": "White develops the bishop to g5 early and builds a solid centre with e3, c3 and Nbd2. Later White looks for e4.",
+      "claims": [
+        {
+          "line": "1. d4 Nf6 2. Nf3 e6 3. Bg5 c5 4. e3 Be7 5. Nbd2 b6 6. c3 Bb7 7. Bd3 O-O 8. O-O d6 9. Qe2 Nbd7",
+          "move": "e4"
+        }
+      ],
+      "covers": [
+        "Torre Attack",
+        "Queen's Pawn Game: Torre Attack"
+      ]
+    },
+    {
+      "id": "blackmar-diemer",
+      "name": "Blackmar-Diemer Gambit",
+      "side": "white",
+      "root": "1. d4 d5 2. e4 dxe4 3. Nc3 Nf6 4. f3",
+      "main": "1. d4 d5 2. e4 dxe4 3. Nc3 Nf6 4. f3 exf3 5. Nxf3 Bg4 6. h3 Bxf3 7. Qxf3 c6 8. Be3 e6 9. Bd3",
+      "text": "White gives a pawn for quick development and the half-open f-file, aiming at Black's king. It is a gambit for attacking players; Black does well to develop calmly.",
+      "claims": [],
+      "covers": [
+        "Blackmar-Diemer Gambit",
+        "Blackmar-Diemer Gambit Accepted",
+        "Blackmar-Diemer Gambit Declined"
+      ]
+    },
+    {
+      "id": "english",
+      "name": "English Opening",
+      "side": "white",
+      "root": "1. c4",
+      "main": "1. c4 e5 2. Nc3 Nf6 3. Nf3 Nc6 4. g3 d5 5. cxd5 Nxd5 6. Bg2 Nb6 7. O-O Be7 8. d3",
+      "text": "White controls d5 from the side instead of occupying the centre with pawns. Against ...e5 it is a Sicilian with the colours reversed and a move more; the bishop goes to g2, and a3 and b4 gain space on the queenside.",
+      "claims": [
+        {
+          "line": "1. c4 e5 2. Nc3 Nf6 3. Nf3 Nc6 4. g3 d5 5. cxd5 Nxd5 6. Bg2 Nb6 7. O-O Be7",
+          "move": "a3"
+        },
+        {
+          "line": "1. c4 e5 2. Nc3 Nf6 3. Nf3 Nc6 4. g3 d5 5. cxd5 Nxd5 6. Bg2 Nb6 7. O-O Be7 8. a3 O-O",
+          "move": "b4"
+        }
+      ],
+      "covers": [
+        "English Opening"
+      ]
+    },
+    {
+      "id": "reti",
+      "name": "Réti Opening",
+      "side": "white",
+      "root": "1. Nf3 d5 2. c4",
+      "main": "1. Nf3 d5 2. c4 e6 3. g3 Nf6 4. Bg2 Be7 5. O-O O-O 6. b3 c5 7. Bb2 Nc6 8. e3",
+      "text": "White attacks d5 from the side with c4 and puts the bishop on g2, often the other one on b2 as well. The centre is fought for with pieces before pawns.",
+      "claims": [
+        {
+          "line": "1. Nf3 d5 2. c4 e6 3. g3 Nf6 4. Bg2 Be7 5. O-O O-O",
+          "move": "b3"
+        }
+      ],
+      "covers": [
+        "Réti Opening"
+      ]
+    },
+    {
+      "id": "kia",
+      "name": "King's Indian Attack",
+      "side": "white",
+      "root": "1. Nf3 Nf6 2. g3 d5",
+      "main": "1. Nf3 Nf6 2. g3 d5 3. Bg2 e6 4. O-O Be7 5. d3 O-O 6. Nbd2 c5 7. e4 Nc6 8. Re1",
+      "text": "A set-up White can use against almost anything: Nf3, g3, Bg2, castling, d3 and e4, like a King's Indian Defense with an extra move. White then decides on a plan from the centre.",
+      "claims": [],
+      "covers": [
+        "King's Indian Attack"
+      ]
+    },
+    {
+      "id": "bird",
+      "name": "Bird Opening",
+      "side": "white",
+      "root": "1. f4",
+      "main": "1. f4 d5 2. Nf3 Nf6 3. e3 g6 4. b3 Bg7 5. Bb2 O-O 6. Be2 c5 7. O-O Nc6",
+      "text": "White controls e5 with the f-pawn, a Dutch Defense with the colours reversed. The bishop often goes to b2, and White plays on the kingside.",
+      "claims": [],
+      "covers": [
+        "Bird Opening"
+      ]
+    },
+    {
+      "id": "sicilian",
+      "name": "Sicilian Defense",
+      "side": "black",
+      "root": "1. e4 c5",
+      "main": "1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 a6 6. Be3 e5 7. Nb3 Be6 8. f3 Be7",
+      "text": "Black answers 1.e4 with a wing pawn and fights for d4 from the side. After d4 and ...cxd4 Black has traded a wing pawn for a centre pawn and has the half-open c-file; the play is unbalanced and often sharp.",
+      "claims": [],
+      "covers": [
+        "Sicilian Defense"
+      ]
+    },
+    {
+      "id": "french",
+      "name": "French Defense",
+      "side": "black",
+      "root": "1. e4 e6",
+      "main": "1. e4 e6 2. d4 d5 3. Nc3 Nf6 4. e5 Nfd7 5. f4 c5 6. Nf3 Nc6 7. Be3 cxd4 8. Nxd4 Bc5",
+      "text": "Black builds a solid pawn chain with ...e6 and ...d5. The bishop on c8 is often shut in behind it, but Black attacks White's centre with ...c5 and ...f6.",
+      "claims": [
+        {
+          "line": "1. e4 e6 2. d4 d5 3. Nc3 Nf6 4. e5 Nfd7 5. f4",
+          "move": "c5"
+        },
+        {
+          "line": "1. e4 e6 2. d4 d5 3. Nd2 Nf6 4. e5 Nfd7 5. Bd3 c5 6. c3 Nc6 7. Ne2 cxd4 8. cxd4",
+          "move": "f6"
+        }
+      ],
+      "covers": [
+        "French Defense"
+      ]
+    },
+    {
+      "id": "caro-kann",
+      "name": "Caro-Kann Defense",
+      "side": "black",
+      "root": "1. e4 c6",
+      "main": "1. e4 c6 2. d4 d5 3. Nc3 dxe4 4. Nxe4 Bf5 5. Ng3 Bg6 6. h4 h6 7. Nf3 Nd7 8. h5 Bh7 9. Bd3 Bxd3 10. Qxd3 e6",
+      "text": "Like the French, Black supports d5 with a pawn, but with ...c6, so the bishop on c8 can come out to f5 or g4 before ...e6. Black takes a little less space for a sound structure with few weaknesses.",
+      "claims": [
+        {
+          "line": "1. e4 c6 2. d4 d5 3. Nc3 dxe4 4. Nxe4",
+          "move": "Bf5"
+        },
+        {
+          "line": "1. e4 c6 2. d4 d5 3. e5",
+          "move": "Bf5"
+        },
+        {
+          "line": "1. e4 c6 2. Nc3 d5 3. Nf3",
+          "move": "Bg4"
+        }
+      ],
+      "covers": [
+        "Caro-Kann Defense"
+      ]
+    },
+    {
+      "id": "scandinavian",
+      "name": "Scandinavian Defense",
+      "side": "black",
+      "root": "1. e4 d5",
+      "main": "1. e4 d5 2. exd5 Qxd5 3. Nc3 Qa5 4. d4 Nf6 5. Nf3 Bf5 6. Bc4 e6 7. Bd2 c6",
+      "text": "Black challenges e4 at once. After 2.exd5 Qxd5 the queen comes out early and loses a move to Nc3; in return Black gets a simple set-up with ...Nf6, ...Bf5, ...e6 and ...c6.",
+      "claims": [
+        {
+          "line": "1. e4 d5 2. exd5 Qxd5 3. Nc3 Qa5 4. d4 Nf6 5. Nf3",
+          "move": "Bf5"
+        }
+      ],
+      "covers": [
+        "Scandinavian Defense"
+      ]
+    },
+    {
+      "id": "pirc",
+      "name": "Pirc Defense",
+      "side": "black",
+      "root": "1. e4 d6 2. d4 Nf6 3. Nc3 g6",
+      "main": "1. e4 d6 2. d4 Nf6 3. Nc3 g6 4. Nf3 Bg7 5. Be2 O-O 6. O-O c6 7. a4 Nbd7",
+      "text": "Black lets White build a centre with e4 and d4 and attacks it later from the side. The bishop on g7 and the breaks ...e5 or ...c5 are Black's play.",
+      "claims": [
+        {
+          "line": "1. e4 d6 2. d4 Nf6 3. Nc3 g6 4. Nf3 Bg7 5. Be2 O-O 6. O-O c6 7. a4 Nbd7 8. h3",
+          "move": "e5"
+        },
+        {
+          "line": "1. e4 d6 2. d4 Nf6 3. Nc3 g6 4. Nf3 Bg7 5. Be2 O-O 6. O-O",
+          "move": "c5"
+        }
+      ],
+      "covers": [
+        "Pirc Defense"
+      ]
+    },
+    {
+      "id": "modern",
+      "name": "Modern Defense",
+      "side": "black",
+      "root": "1. e4 g6",
+      "main": "1. e4 g6 2. d4 Bg7 3. Nc3 d6 4. Nf3 a6 5. Be2 b5 6. O-O Bb7",
+      "text": "Black puts the bishop on g7 before bringing the knight to f6 and keeps the position flexible. White gets a big centre, and Black plans to undermine it later.",
+      "claims": [],
+      "covers": [
+        "Modern Defense"
+      ]
+    },
+    {
+      "id": "alekhine",
+      "name": "Alekhine Defense",
+      "side": "black",
+      "root": "1. e4 Nf6",
+      "main": "1. e4 Nf6 2. e5 Nd5 3. d4 d6 4. Nf3 Bg4 5. Be2 e6 6. O-O Be7 7. c4 Nb6 8. h3 Bh5",
+      "text": "Black attacks e4 at once and invites White's pawns forward. The knight is chased, but the advanced pawns can become targets; ...d6 starts Black's counterattack.",
+      "claims": [
+        {
+          "line": "1. e4 Nf6 2. e5 Nd5 3. d4",
+          "move": "d6"
+        }
+      ],
+      "covers": [
+        "Alekhine Defense"
+      ]
+    },
+    {
+      "id": "petrov",
+      "name": "Petrov's Defense",
+      "side": "black",
+      "root": "1. e4 e5 2. Nf3 Nf6",
+      "main": "1. e4 e5 2. Nf3 Nf6 3. Nxe5 d6 4. Nf3 Nxe4 5. d4 d5 6. Bd3 Nc6 7. O-O Be7 8. c4 Nb4 9. Be2 O-O",
+      "text": "Black answers the attack on e5 with an attack on e4. It is known as a solid defence; after 3.Nxe5 Black first plays ...d6 and only then takes on e4.",
+      "claims": [
+        {
+          "line": "1. e4 e5 2. Nf3 Nf6 3. Nxe5",
+          "move": "d6"
+        }
+      ],
+      "covers": [
+        "Petrov's Defense"
+      ]
+    },
+    {
+      "id": "philidor",
+      "name": "Philidor Defense",
+      "side": "black",
+      "root": "1. e4 e5 2. Nf3 d6",
+      "main": "1. e4 e5 2. Nf3 d6 3. d4 Nf6 4. Nc3 Nbd7 5. Bc4 Be7 6. O-O O-O 7. Re1 c6 8. a4",
+      "text": "Black supports e5 with the d-pawn. The position is solid but a little passive; in the modern set-up Black keeps the pawn on e5 with ...Nf6, ...Nbd7 and ...Be7.",
+      "claims": [
+        {
+          "line": "1. e4 e5 2. Nf3 d6 3. d4",
+          "move": "Nf6"
+        }
+      ],
+      "covers": [
+        "Philidor Defense"
+      ]
+    },
+    {
+      "id": "nimzowitsch",
+      "name": "Nimzowitsch Defense",
+      "side": "black",
+      "root": "1. e4 Nc6",
+      "main": "1. e4 Nc6 2. d4 d5 3. e5 Bf5 4. Nf3 e6 5. Be2 Nge7 6. O-O",
+      "text": "Black develops the queen's knight first and waits to see how White sets up. Against 2.d4 Black can strike back at once with ...d5; after 2.Nf3 the answer ...e5 leads to an Open Game.",
+      "claims": [
+        {
+          "line": "1. e4 Nc6 2. d4",
+          "move": "d5"
+        },
+        {
+          "line": "1. e4 Nc6 2. Nf3",
+          "move": "e5"
+        }
+      ],
+      "covers": [
+        "Nimzowitsch Defense"
+      ]
+    },
+    {
+      "id": "latvian",
+      "name": "Latvian Gambit",
+      "side": "black",
+      "root": "1. e4 e5 2. Nf3 f5",
+      "main": "1. e4 e5 2. Nf3 f5 3. Nxe5 Qf6 4. d4 d6 5. Nc4 fxe4 6. Nc3 Qg6 7. f3",
+      "text": "Black answers 2.Nf3 with a gambit on the other wing, aiming for quick play against White's king. It is very risky: White can take on e5 and keep an advantage with accurate play.",
+      "claims": [
+        {
+          "line": "1. e4 e5 2. Nf3 f5",
+          "move": "Nxe5"
+        }
+      ],
+      "covers": [
+        "Latvian Gambit",
+        "Latvian Gambit Accepted"
+      ]
+    },
+    {
+      "id": "kings-indian",
+      "name": "King's Indian Defense",
+      "side": "black",
+      "root": "1. d4 Nf6 2. c4 g6",
+      "main": "1. d4 Nf6 2. c4 g6 3. Nc3 Bg7 4. e4 d6 5. Nf3 O-O 6. Be2 e5 7. O-O Nc6 8. d5 Ne7",
+      "text": "Black lets White build a broad centre and attacks it afterwards with ...e5. When the centre closes, White usually plays on the queenside and Black on the kingside with ...f5.",
+      "claims": [
+        {
+          "line": "1. d4 Nf6 2. c4 g6 3. Nc3 Bg7 4. e4 d6 5. Nf3 O-O 6. Be2",
+          "move": "e5"
+        },
+        {
+          "line": "1. d4 Nf6 2. c4 g6 3. Nc3 Bg7 4. e4 d6 5. Nf3 O-O 6. Be2 e5 7. O-O Nc6 8. d5 Ne7 9. Ne1 Nd7 10. f3",
+          "move": "f5"
+        }
+      ],
+      "covers": [
+        "King's Indian Defense"
+      ]
+    },
+    {
+      "id": "nimzo-indian",
+      "name": "Nimzo-Indian Defense",
+      "side": "black",
+      "root": "1. d4 Nf6 2. c4 e6 3. Nc3 Bb4",
+      "main": "1. d4 Nf6 2. c4 e6 3. Nc3 Bb4 4. e3 O-O 5. Bd3 d5 6. Nf3 c5 7. O-O dxc4 8. Bxc4 Nbd7",
+      "text": "Black pins the knight on c3 and stops e4 with pieces rather than pawns. Black is often ready to give the bishop for that knight to double White's pawns.",
+      "claims": [
+        {
+          "line": "1. d4 Nf6 2. c4 e6 3. Nc3 Bb4 4. a3",
+          "move": "Bxc3+"
+        }
+      ],
+      "covers": [
+        "Nimzo-Indian Defense"
+      ]
+    },
+    {
+      "id": "queens-indian",
+      "name": "Queen's Indian Defense",
+      "side": "black",
+      "root": "1. d4 Nf6 2. c4 e6 3. Nf3 b6",
+      "main": "1. d4 Nf6 2. c4 e6 3. Nf3 b6 4. g3 Ba6 5. b3 Bb4+ 6. Bd2 Be7 7. Bg2 c6 8. Bc3 d5 9. Ne5 Nfd7",
+      "text": "Black puts the queen's bishop on b7 or a6 to watch the light squares in the centre from a distance. The play is calm and positional.",
+      "claims": [
+        {
+          "line": "1. d4 Nf6 2. c4 e6 3. Nf3 b6 4. g3",
+          "move": "Bb7"
+        },
+        {
+          "line": "1. d4 Nf6 2. c4 e6 3. Nf3 b6 4. g3",
+          "move": "Ba6"
+        }
+      ],
+      "covers": [
+        "Queen's Indian Defense"
+      ]
+    },
+    {
+      "id": "bogo-indian",
+      "name": "Bogo-Indian Defense",
+      "side": "black",
+      "root": "1. d4 Nf6 2. c4 e6 3. Nf3 Bb4+",
+      "main": "1. d4 Nf6 2. c4 e6 3. Nf3 Bb4+ 4. Bd2 Qe7 5. g3 Nc6 6. Bg2 Bxd2+ 7. Nbxd2 d6 8. O-O O-O",
+      "text": "After 3.Nf3 Black gives a check with the bishop instead of pinning a knight. Black often trades it on d2 and builds a solid centre with ...d6 and ...e5.",
+      "claims": [
+        {
+          "line": "1. d4 Nf6 2. c4 e6 3. Nf3 Bb4+ 4. Bd2 Qe7 5. g3 Nc6 6. Bg2 Bxd2+ 7. Nbxd2 d6 8. O-O O-O 9. e4",
+          "move": "e5"
+        }
+      ],
+      "covers": [
+        "Bogo-Indian Defense"
+      ]
+    },
+    {
+      "id": "old-indian",
+      "name": "Old Indian Defense",
+      "side": "black",
+      "root": "1. d4 Nf6 2. c4 d6",
+      "main": "1. d4 Nf6 2. c4 d6 3. Nc3 e5 4. Nf3 Nbd7 5. e4 Be7 6. Be2 O-O 7. O-O c6",
+      "text": "Black plays ...d6 and ...e5 as in the King's Indian, but the bishop goes to e7 instead of g7. The position is solid and a little passive.",
+      "claims": [
+        {
+          "line": "1. d4 Nf6 2. c4 d6 3. Nc3",
+          "move": "e5"
+        }
+      ],
+      "covers": [
+        "Old Indian Defense"
+      ]
+    },
+    {
+      "id": "grunfeld",
+      "name": "Grünfeld Defense",
+      "side": "black",
+      "root": "1. d4 Nf6 2. c4 g6 3. Nc3 d5",
+      "main": "1. d4 Nf6 2. c4 g6 3. Nc3 d5 4. cxd5 Nxd5 5. e4 Nxc3 6. bxc3 Bg7 7. Nf3 c5 8. Rb1 O-O 9. Be2 cxd4 10. cxd4 Qa5+",
+      "text": "Black lets White build a big pawn centre and then attacks it with pieces and the bishop on g7. ...c5 and pressure on d4 are Black's main counterplay.",
+      "claims": [],
+      "covers": [
+        "Grünfeld Defense"
+      ]
+    },
+    {
+      "id": "slav",
+      "name": "Slav Defense",
+      "side": "black",
+      "root": "1. d4 d5 2. c4 c6",
+      "main": "1. d4 d5 2. c4 c6 3. Nf3 Nf6 4. Nc3 dxc4 5. a4 Bf5 6. e3 e6 7. Bxc4 Bb4 8. O-O O-O",
+      "text": "Black holds d5 with ...c6 and keeps the bishop on c8 free to come out before ...e6. In the main line Black takes on c4, White wins the pawn back, and Black gets a solid position.",
+      "claims": [
+        {
+          "line": "1. d4 d5 2. c4 c6 3. Nf3 Nf6 4. Nc3",
+          "move": "dxc4"
+        }
+      ],
+      "covers": [
+        "Slav Defense"
+      ]
+    },
+    {
+      "id": "semi-slav",
+      "name": "Semi-Slav Defense",
+      "side": "black",
+      "root": "1. d4 d5 2. c4 c6 3. Nf3 Nf6 4. Nc3 e6",
+      "main": "1. d4 d5 2. c4 c6 3. Nf3 Nf6 4. Nc3 e6 5. e3 Nbd7 6. Qc2 Bd6 7. Bd3 O-O 8. O-O dxc4 9. Bxc4 b5 10. Be2 Bb7",
+      "text": "Black supports d5 with both ...c6 and ...e6, a very solid triangle. The bishop on c8 is shut in, so Black often takes on c4 and gains space with ...b5.",
+      "claims": [],
+      "covers": [
+        "Semi-Slav Defense"
+      ]
+    },
+    {
+      "id": "qgd",
+      "name": "Queen's Gambit Declined",
+      "side": "black",
+      "root": "1. d4 d5 2. c4 e6",
+      "main": "1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. Bg5 Be7 5. e3 O-O 6. Nf3 h6 7. Bh4 b6",
+      "text": "Black holds d5 with ...e6, a classical and solid answer to the Queen's Gambit. The bishop on c8 is the problem piece; one way to free it is ...b6 and ...Bb7.",
+      "claims": [],
+      "covers": [
+        "Queen's Gambit Declined"
+      ]
+    },
+    {
+      "id": "qga",
+      "name": "Queen's Gambit Accepted",
+      "side": "black",
+      "root": "1. d4 d5 2. c4 dxc4",
+      "main": "1. d4 d5 2. c4 dxc4 3. Nf3 Nf6 4. e3 e6 5. Bxc4 c5 6. O-O a6 7. dxc5 Bxc5",
+      "text": "Black takes the pawn on c4 without trying to keep it, in order to develop freely. White wins it back with Bxc4, and Black challenges the centre with ...c5.",
+      "claims": [],
+      "covers": [
+        "Queen's Gambit Accepted"
+      ]
+    },
+    {
+      "id": "tarrasch",
+      "name": "Tarrasch Defense",
+      "side": "black",
+      "root": "1. d4 d5 2. c4 e6 3. Nc3 c5",
+      "main": "1. d4 d5 2. c4 e6 3. Nc3 c5 4. cxd5 exd5 5. Nf3 Nc6 6. g3 Nf6 7. Bg2 Be7 8. O-O O-O",
+      "text": "Black strikes at the centre with ...c5 and accepts an isolated pawn on d5 for free piece play. White usually plays g3 and Bg2 to press against d5.",
+      "claims": [],
+      "covers": [
+        "Tarrasch Defense"
+      ]
+    },
+    {
+      "id": "albin",
+      "name": "Albin Countergambit",
+      "side": "black",
+      "root": "1. d4 d5 2. c4 e5",
+      "main": "1. d4 d5 2. c4 e5 3. dxe5 d4 4. Nf3 Nc6 5. g3 Be6 6. Nbd2 Qd7 7. Bg2 O-O-O",
+      "text": "Black gives a pawn for a wedge on d4 that cramps White's position. It is a sharp gambit; White usually keeps the pawn and develops with Nf3, g3 and Bg2.",
+      "claims": [],
+      "covers": [
+        "Queen's Gambit Declined: Albin Countergambit"
+      ]
+    },
+    {
+      "id": "dutch",
+      "name": "Dutch Defense",
+      "side": "black",
+      "root": "1. d4 f5",
+      "main": "1. d4 f5 2. g3 Nf6 3. Bg2 e6 4. Nf3 d5 5. O-O Bd6 6. c4 c6 7. b3 Qe7",
+      "text": "Black controls e4 with the f-pawn and aims for play on the kingside. In the Stonewall set-up Black adds ...e6, ...d5 and ...c6 for a firm hold on e4.",
+      "claims": [],
+      "covers": [
+        "Dutch Defense"
+      ]
+    },
+    {
+      "id": "benoni",
+      "name": "Benoni Defense",
+      "side": "black",
+      "root": "1. d4 Nf6 2. c4 c5 3. d5",
+      "main": "1. d4 Nf6 2. c4 c5 3. d5 e6 4. Nc3 exd5 5. cxd5 d6 6. e4 g6 7. Nf3 Bg7 8. Be2 O-O 9. O-O Re8",
+      "text": "Black gives White a pawn majority in the centre for a majority on the queenside and an active bishop on g7. The play is sharp; Black expands on the queenside with ...a6 and ...b5.",
+      "claims": [
+        {
+          "line": "1. d4 Nf6 2. c4 c5 3. d5 e6 4. Nc3 exd5 5. cxd5 d6 6. e4 g6 7. Nf3 Bg7 8. Be2 O-O 9. O-O Re8 10. Nd2",
+          "move": "a6"
+        }
+      ],
+      "covers": [
+        "Benoni Defense"
+      ]
+    },
+    {
+      "id": "benko",
+      "name": "Benko Gambit",
+      "side": "black",
+      "root": "1. d4 Nf6 2. c4 c5 3. d5 b5",
+      "main": "1. d4 Nf6 2. c4 c5 3. d5 b5 4. cxb5 a6 5. bxa6 Bxa6 6. Nc3 d6 7. e4 Bxf1 8. Kxf1 g6 9. g3 Bg7 10. Kg2 O-O",
+      "text": "Black gives the b-pawn for open a- and b-files against White's queenside. The pressure there often lasts into the endgame.",
+      "claims": [],
+      "covers": [
+        "Benko Gambit",
+        "Benko Gambit Accepted",
+        "Benko Gambit Declined"
+      ]
+    },
+    {
+      "id": "budapest",
+      "name": "Budapest Gambit",
+      "side": "black",
+      "root": "1. d4 Nf6 2. c4 e5",
+      "main": "1. d4 Nf6 2. c4 e5 3. dxe5 Ng4 4. Bf4 Nc6 5. Nf3 Bb4+ 6. Nbd2 Qe7 7. e3 Ngxe5 8. Nxe5 Nxe5",
+      "text": "Black gives the e-pawn on move two and usually wins it back with ...Ng4 and ...Nc6. White can hold on to it for a while, but the fight is about the pawn on e5.",
+      "claims": [
+        {
+          "line": "1. d4 Nf6 2. c4 e5 3. dxe5",
+          "move": "Ng4"
+        }
+      ],
+      "covers": [
+        "Indian Defense: Budapest Gambit",
+        "Indian Defense: Budapest Gambit Accepted",
+        "Indian Defense: Budapest Gambit Declined"
+      ]
+    }
+  ]
+}

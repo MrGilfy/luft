@@ -1,0 +1,25 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "licenseFile": "../../LICENSE",
+    "resources": {
+      "../../packaging/windows/stockfish/stockfish.exe": "stockfish.exe",
+      "../../packaging/windows/stockfish/Copying.txt": "stockfish/Copying.txt",
+      "../../packaging/windows/stockfish/AUTHORS": "stockfish/AUTHORS",
+      "../../packaging/windows/STOCKFISH.txt": "stockfish/README.txt",
+      "../../LICENSE": "LICENSE.txt",
+      "../../THIRD-PARTY-NOTICES.md": "THIRD-PARTY-NOTICES.md",
+      "../../THIRD-PARTY-LICENSES.txt": "THIRD-PARTY-LICENSES.txt"
+    },
+    "windows": {
+      "webviewInstallMode": { "type": "embedBootstrapper" },
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["English"],
+        "displayLanguageSelector": false
+      }
+    }
+  }
+}

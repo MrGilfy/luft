@@ -1,0 +1,35 @@
+name: Idea or wish
+description: Something Luft could do, or do better.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Luft is for studying finished games. It will not help during a game, read the play pages,
+        or offer games against the computer; ideas in that direction will be closed.
+  - type: textarea
+    id: need
+    attributes:
+      label: What you would like to do
+      description: The situation and what is missing or in the way. The problem matters more than a ready solution.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How it could work
+      description: Optional. A sketch or a comparison with another program is welcome.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Review
+        - Puzzles
+        - Openings
+        - Endgames
+        - Insights
+        - Games and import
+        - Play view
+        - Settings, appearance, keyboard
+        - Something else
