@@ -14,6 +14,7 @@ mod games;
 mod import;
 mod insights;
 mod lichess_db;
+mod explorer;
 mod live;
 mod openings;
 mod play;
@@ -22,6 +23,7 @@ mod runs;
 mod retry;
 #[cfg(feature = "rule2-selftest")]
 mod selftest;
+mod shortcuts;
 mod state;
 mod sync;
 mod update;
@@ -54,8 +56,12 @@ fn main() {
             commands::play_back,
             commands::play_reload,
             commands::play_home,
+            commands::play_fullscreen,
+            commands::play_focus,
             games::games_list,
             games::games_summary,
+            games::games_options,
+            games::games_rating_lines,
             games::game_detail,
             games::game_open,
             games::sync_start,
@@ -95,6 +101,12 @@ fn main() {
             lichess_db::lichess_db_stop,
             lichess_db::lichess_db_remove,
             lichess_db::lichess_db_check,
+            explorer::explorer_status,
+            explorer::explorer_check,
+            explorer::explorer_download,
+            explorer::explorer_stop,
+            explorer::explorer_remove,
+            explorer::explorer_lookup,
             endgames::endgame_tables_status,
             endgames::endgame_tables_download,
             endgames::endgame_tables_stop,
@@ -109,6 +121,7 @@ fn main() {
             openings::library_cards,
             openings::library_search,
             openings::library_opening,
+            openings::opening_lesson,
             openings::learned_lines,
             openings::learn_line,
             openings::unlearn_line,
@@ -146,6 +159,7 @@ fn main() {
                 live: live::Live::default(),
                 analysis: analysis::Analysis::default(),
                 lichess_db: lichess_db::LichessDb::default(),
+                explorer: explorer::Explorer::default(),
                 endgames: endgames::Endgames::default(),
                 mistakes: insights::MistakeCache::default(),
             });
@@ -180,6 +194,7 @@ fn main() {
             )?;
 
             play::init(app.handle().clone(), &window, paths)?;
+            shortcuts::install(app.handle().clone(), &window)?;
             #[cfg(feature = "rule2-selftest")]
             selftest::start(app)?;
             Ok(())

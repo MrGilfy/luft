@@ -9,7 +9,7 @@ import { makeSan } from "chessops/san";
 import type { Move } from "chessops/types";
 import { makeUci, parseUci } from "chessops/util";
 import { settings } from "./settings.svelte";
-import { closingLine, gameNumbers, voiceGame, type Voiced } from "./coach";
+import { closingLine, gameNumbers, voiceGame, type CoachId, type TermNote, type Voiced } from "./coach";
 import { sentences, type Sentence } from "./explain";
 import { inApp, ipc, type EngineLine, type Fact, type FactLine, type GameDetail, type LiveEvent, type MoveReview, type RetryResult, type StoredReview } from "./ipc";
 import type { Score } from "./board/eval";
@@ -137,10 +137,11 @@ class ReviewStore {
       // Design checks in a plain browser: `?ply=17` opens the review at that move, `&tab=analysis`.
       if (!inApp && import.meta.env.DEV && typeof location !== "undefined") {
         const params = new URLSearchParams(location.search);
-        const ply = Number(params.get("ply"));
-        if (ply) {
+        const ply = params.has("ply") ? Number(params.get("ply")) : null;
+        if (ply !== null) {
           this.started = true;
-          this.go(this.mainline()[ply - 1] ?? this.current);
+          // `ply=0`: the start position.
+          this.go((ply === 0 ? this.root : this.mainline()[ply - 1]) ?? this.current);
         }
         if (params.get("tab") === "analysis") this.tab = "analysis";
       }
@@ -216,15 +217,30 @@ class ReviewStore {
     return node?.main && node.ply > 0 ? (this.explanations[node.ply] ?? []) : [];
   }
 
-  /** Burl's words for the game when he is the voice of the explanations; null in the
-   *  standard tone. Made for the whole game at once: the order fixes his variants. */
+  /** The coach's words for the game when a coach is the voice of the explanations; null in the
+   *  standard tone. Made for the whole game at once: the order fixes the variants and where a
+   *  term is explained. */
   readonly voiced: Voiced | null = $derived.by(() => {
     const moves = this.analysis?.review?.moves;
     const game = this.detail?.game;
-    if (settings.value.review?.voice !== "burl" || !moves || !game) return null;
+    const voice = settings.value.review?.voice;
+    if ((voice !== "burl" && voice !== "mila") || !moves || !game) return null;
     const facts = this.explanations;
-    return voiceGame(game.id, game.user_color, moves, (ply) => facts[ply] ?? []);
+    const coach: CoachId = voice;
+    return voiceGame(game.id, game.user_color, moves, (ply) => facts[ply] ?? [], { coach, better: (ply) => this.betterSan(ply) });
   });
+
+  /** The engine's better move instead of the game's move at `ply` (SAN), for Mila's words. */
+  private betterSan(ply: number): string | null {
+    const node = this.root ? this.mainline()[ply - 1] : undefined;
+    if (!node?.parent) return null;
+    return this.lineSan(node.parent, this.bestLine(node), 1)[0] ?? null;
+  }
+
+  /** The terms Mila explains at a move of the game (none in other voices). */
+  termNotes(node: Node | null | undefined): TermNote[] {
+    return (node?.main && this.voiced?.notes.get(node.ply)) || [];
+  }
 
   /** The explanation of a move of the game in the chosen voice, main fact first. */
   said(node: Node | null | undefined): Sentence[] {
@@ -233,19 +249,20 @@ class ReviewStore {
     return this.voiced?.said.get(node.ply) ?? sentences(this.facts(node), mr.color, mr.class);
   }
 
-  /** Burl's rare word after a good move of yours (null if none, or in the standard tone). */
+  /** The coach's rare word after a good move of yours (null if none, or in the standard tone). */
   quietWord(node: Node | null | undefined): string | null {
     return (node?.main && this.voiced?.quiet.get(node.ply)) || null;
   }
 
-  /** Burl's closing line for the overview (null in the standard tone or when your side is
+  /** The coach's closing line for the overview (null in the standard tone or when your side is
    *  unknown). */
-  closing(): string | null {
+  closing(): { coach: CoachId; text: string } | null {
     const game = this.detail?.game;
     const r = this.analysis?.review;
     if (!this.voiced || !game || !r) return null;
     const mine = r.players.find((p) => p.color === game.user_color);
-    return closingLine(game.id, gameNumbers(game.user_color, r.moves, mine?.accuracy ?? null, game.result));
+    const text = closingLine(game.id, gameNumbers(game.user_color, r.moves, mine?.accuracy ?? null, game.result), this.voiced.coach);
+    return text ? { coach: this.voiced.coach, text } : null;
   }
 
   /** A line of an explanation the user steps through: the move it explains and its nodes. */

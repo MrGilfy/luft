@@ -8,6 +8,7 @@
   import Columns from "./Columns.svelte";
   import { timeSentence } from "./findings";
   import { around, clockText, controlName, pct, secs } from "./names";
+  import Choice from "../Choice.svelte";
 
   let { report }: { report: InsightsReport } = $props();
   const t = $derived(report.time);
@@ -56,11 +57,7 @@
   </div>
   {#if withPhases.length > 1}
     <div class="ins-chart-head">
-      <div class="seg sm" role="group" aria-label={m.insights.controlLabel}>
-        {#each withPhases as c (key(c))}
-          <button aria-pressed={control === c} onclick={() => (insights.control = key(c))}>{controlName(c.base_s, c.increment_s)}</button>
-        {/each}
-      </div>
+      <Choice inline label={m.insights.controlLabel} options={withPhases.map((c) => ({ value: key(c), label: controlName(c.base_s, c.increment_s) }))} value={control ? key(control) : undefined} onchange={(v) => (insights.control = v)} />
     </div>
   {/if}
   {#if control && axis}

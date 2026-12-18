@@ -12,6 +12,7 @@
   import type { AccuracyPoint, InsightsReport } from "../../lib/ipc";
   import { accuracySentence } from "./findings";
   import { acc1, gamesCount } from "./names";
+  import Choice from "../Choice.svelte";
 
   let { report }: { report: InsightsReport } = $props();
 
@@ -78,11 +79,7 @@
     <span class="aside">{fmt(m.insights.overTimeAside, { n: a.games.length })}</span>
   </div>
   <div class="ins-chart-head">
-    <div class="seg sm" role="group" aria-label={m.insights.viewLabel}>
-      {#each VIEWS as v (v)}
-        <button aria-pressed={insights.accuracyView === v} onclick={() => (insights.accuracyView = v)}>{m.insights.views[v]}</button>
-      {/each}
-    </div>
+    <Choice inline label={m.insights.viewLabel} options={VIEWS.map((v) => ({ value: v, label: m.insights.views[v] }))} value={insights.accuracyView} onchange={(v) => (insights.accuracyView = v)} />
     <span class="ins-legend">
       <span><i class="key-dot"></i>{m.insights.legendGame}</span>
       <span><i class="key-line"></i>{m.insights.legendMean}</span>

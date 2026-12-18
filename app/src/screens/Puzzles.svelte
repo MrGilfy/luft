@@ -1,7 +1,8 @@
 <script lang="ts">
   // Puzzles: the board in the middle, seen from the side to move; the
-  // panel has the sources (your games, Lichess; both by default), difficulty, your puzzle rating
-  // and the filters in its head, the task and what happened in its body, and Hint / Show
+  // panel's head has the settings folded into a sentence (mode, sources, difficulty, filters;
+  // unfolded as choice rows in place of the task, remembered), the body the task and what
+  // happened (the counts and your puzzle rating at the end of This session), and Hint / Show
   // solution / Next in its foot (the Review's step foot). Game, themes and the reason stay
   // hidden until the puzzle is solved or its solution shown. A mode switch on top; runs
   // (against the clock, Three lives) and theme sets take the head, a finished run's puzzles can
@@ -13,8 +14,9 @@
   import Lightbulb from "@lucide/svelte/icons/lightbulb";
   import Undo2 from "@lucide/svelte/icons/undo-2";
   import X from "@lucide/svelte/icons/x";
+  import SlidersHorizontal from "@lucide/svelte/icons/sliders-horizontal";
+  import Choice from "../components/Choice.svelte";
   import Board, { type Arrow, type SquareMark } from "../components/Board.svelte";
-  import SideSquare from "../components/SideSquare.svelte";
   import EngineMissing from "../components/EngineMissing.svelte";
   import LichessDb from "../components/LichessDb.svelte";
   import { engine } from "../lib/engine.svelte";
@@ -25,8 +27,8 @@
   import { shortDate } from "../lib/format";
   import { sentences } from "../lib/explain";
   import { fmt, m } from "../lib/i18n";
-  import { ipc, type RunSummary } from "../lib/ipc";
-  import { groupThemes, moveLabelAt, puzzleReason, puzzles, sanLine, sideOf, themeName as nameOf, type Color, type Difficulty, type Kind, type Mode, MODES, type Phase, type Source } from "../lib/puzzles.svelte";
+  import { ipc, type RunMode, type RunSummary } from "../lib/ipc";
+  import { groupThemes, moveLabelAt, puzzleReason, puzzles, sanLine, sideOf, themeName as nameOf, type Color, type Difficulty, type Kind, type Mode, type Phase, type Source } from "../lib/puzzles.svelte";
   import { scrollEdge } from "../lib/scrollEdge";
 
   /** A newer Lichess puzzle database is offered (checked at most every 30 days). */
@@ -46,6 +48,12 @@
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
       // Endgames has its own keys.
       if (puzzles.category === "endgames") return;
+      // Esc folds the settings first.
+      if (e.key === "Escape" && puzzles.settingsOpen) {
+        e.preventDefault();
+        puzzles.toggleSettings(false);
+        return;
+      }
       const practice: Record<string, () => void> = {
         h: () => puzzles.hintNext(),
         s: () => puzzles.showSolution(),
@@ -171,14 +179,50 @@
   /** The theme filter in groups (motifs, mates, endgames, …). */
   const themeGroups = $derived(groupThemes(puzzles.themes, themeName));
 
-  function toggle<T>(list: T[], value: T): T[] {
-    return list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
-  }
-
   function openGame() {
     const g = p?.game;
     if (g) app.openReview(g.id, g.ply);
   }
+
+  // The settings: behind the button in the title row (the sentence on hover), unfolded as choice
+  // rows in place of the task.
+  const modeGroup = $derived<"practice" | "run" | "theme">(puzzles.mode === "practice" ? "practice" : puzzles.mode === "theme" ? "theme" : "run");
+  const modeOptions = (["practice", "run", "theme"] as const).map((v) => ({ value: v, label: m.puzzles.settings.modes[v] }));
+  const runOptions = $derived((["clock3", "clock5", "lives"] as RunMode[]).map((v) => ({ value: v, label: m.puzzles.runs.modes[v], title: modeTitle(v) })));
+  const levelOptions = difficulties.map((d) => ({ value: String(d), label: difficultyName[d] }));
+  const sourceOptions = $derived(
+    sourceList.map((s) => ({
+      value: s,
+      label: s === "game" ? m.puzzles.sourceGames : m.puzzles.sourceLichess,
+      disabled: s === "lichess" && !lichessAvailable,
+      title: s === "lichess" && !lichessAvailable ? m.puzzles.sourceLichessMissing : undefined,
+    })),
+  );
+  function chooseMode(v: "practice" | "run" | "theme") {
+    puzzles.setMode(v === "run" ? puzzles.lastRun : v);
+  }
+  const levelWord = $derived(m.puzzles.settings.say.levels[puzzles.difficulty === -1 ? "easier" : puzzles.difficulty === 1 ? "harder" : "normal"]);
+  /** "a or b" for a filter with two of three values. */
+  const orList = (items: string[]) => (items.length < 2 ? items.join("") : fmt(m.puzzles.settings.say.or, { a: items.slice(0, -1).join(", "), b: items[items.length - 1] }));
+  /** The folded settings as a sentence, the filters in a second, quieter part. */
+  const say = $derived.by((): { main: string; also: string } => {
+    const t = m.puzzles.settings.say;
+    if (puzzles.mode === "clock3" || puzzles.mode === "clock5" || puzzles.mode === "lives") return { main: t[puzzles.mode], also: "" };
+    if (puzzles.mode === "theme") {
+      const theme = themeName(puzzles.setTheme);
+      return { main: puzzles.lichessReady ? fmt(t.setLevel, { theme, level: levelWord }) : fmt(t.set, { theme }), also: "" };
+    }
+    const both = lichessAvailable && puzzles.sources.length === 2;
+    const source = both ? t.sources.both : puzzles.sources.includes("game") ? t.sources.game : t.sources.lichess;
+    const main = puzzles.lichessOn ? fmt(t.practiceLevel, { source, level: levelWord }) : fmt(t.practice, { source });
+    const f = puzzles.filters;
+    const only: string[] = [];
+    if (f.theme) only.push(fmt(t.theme, { theme: themeName(f.theme) }));
+    if (f.kinds.length === 1) only.push(t.goals[f.kinds[0]]);
+    if (f.colors.length === 1) only.push(fmt(t.side, { side: m.puzzles.colors[f.colors[0]] }));
+    if (f.phases.length && f.phases.length < 3) only.push(fmt(t.phase, { phase: orList(f.phases.map((ph) => m.puzzles.phases[ph].toLowerCase())) }));
+    return { main, also: only.length ? fmt(t.only, { list: only.join(", ") }) : "" };
+  });
 
   // Runs.
   const run = $derived(puzzles.run);
@@ -225,19 +269,81 @@
   }
 </script>
 
-{#snippet level(locked: boolean)}
-  <div class="pz-level">
-    <div class="seg sm" role="group" aria-label={m.puzzles.difficulty}>
-      {#each difficulties as d (d)}
-        <button aria-pressed={puzzles.difficulty === d} disabled={locked} onclick={() => puzzles.setDifficulty(d)}>{difficultyName[d]}</button>
-      {/each}
+{#snippet settingsRows()}
+  <div class="crows">
+    <div class="crow">
+      <span class="lab">{m.puzzles.settings.mode}</span>
+      <div class="ctl"><Choice label={m.puzzles.settings.mode} options={modeOptions} value={modeGroup} onchange={chooseMode} /></div>
     </div>
-    {#if ratingText}
-      <span class="pz-rating" title={puzzles.rating?.from_lichess ? m.puzzles.ratingFromLichess : m.puzzles.ratingTitle}>
-        {m.puzzles.rating} <b class="num">{ratingText}</b>
-      </span>
+    {#if modeGroup === "run"}
+      <div class="crow">
+        <span class="lab">{m.puzzles.settings.run}</span>
+        <div class="ctl"><Choice label={m.puzzles.settings.run} options={runOptions} value={puzzles.mode as RunMode} onchange={(v) => puzzles.setMode(v)} /></div>
+      </div>
+    {/if}
+    {#if !inRun}
+      <div class="crow">
+        <span class="lab">{m.puzzles.settings.from}</span>
+        <div class="ctl"><Choice multi label={m.puzzles.sources} options={sourceOptions} values={puzzles.sources.length === 2 ? [] : puzzles.sources} onchangeall={(v) => puzzles.setSources(v)} /></div>
+      </div>
+    {/if}
+    {#if (!inRun && puzzles.lichessOn) || (isSet && puzzles.lichessReady)}
+      <div class="crow">
+        <span class="lab">{m.puzzles.settings.level}</span>
+        <div class="ctl"><Choice label={m.puzzles.difficulty} options={levelOptions} value={String(puzzles.difficulty)} disabled={run?.phase === "running"} onchange={(v) => puzzles.setDifficulty(Number(v) as Difficulty)} /></div>
+      </div>
+    {/if}
+    {#if !inRun}
+      <div class="crow">
+        <span class="lab">{m.puzzles.settings.goal}</span>
+        <div class="ctl"><Choice multi label={m.puzzles.settings.goal} options={kinds.map((k) => ({ value: k, label: m.puzzles.kinds[k] }))} values={puzzles.filters.kinds} onchangeall={(v) => puzzles.setFilters((f) => (f.kinds = v))} /></div>
+      </div>
+      <div class="crow">
+        <span class="lab">{m.puzzles.settings.side}</span>
+        <div class="ctl"><Choice multi label={m.puzzles.settings.side} options={colors.map((c) => ({ value: c, label: m.puzzles.colors[c] }))} values={puzzles.filters.colors} onchangeall={(v) => puzzles.setFilters((f) => (f.colors = v))} /></div>
+      </div>
+      <div class="crow">
+        <span class="lab">{m.puzzles.settings.phase}</span>
+        <div class="ctl"><Choice multi label={m.puzzles.settings.phase} options={phases.map((ph) => ({ value: ph, label: m.puzzles.phases[ph] }))} values={puzzles.filters.phases} onchangeall={(v) => puzzles.setFilters((f) => (f.phases = v))} /></div>
+      </div>
+      <div class="crow">
+        <span class="lab">{m.puzzles.settings.theme}</span>
+        <div class="ctl">
+          <select class="select" aria-label={m.puzzles.themeLabel} value={puzzles.filters.theme} onchange={(e) => puzzles.setFilters((f) => (f.theme = e.currentTarget.value))}>
+            <option value="">{m.puzzles.anyTheme}</option>
+            {@render themeOptions(puzzles.weakOffered, themeGroups)}
+          </select>
+        </div>
+      </div>
+    {:else if isSet}
+      <div class="crow">
+        <span class="lab">{m.puzzles.settings.theme}</span>
+        <div class="ctl">
+          <select class="select" aria-label={m.puzzles.runs.set.theme} value={puzzles.setTheme} disabled={run?.phase === "running"} onchange={(e) => puzzles.chooseSetTheme(e.currentTarget.value)}>
+            {#if !puzzles.setThemes.includes(puzzles.setTheme)}<option value={puzzles.setTheme}>{themeName(puzzles.setTheme)}</option>{/if}
+            {@render themeOptions(puzzles.setWeak, setThemeGroups)}
+          </select>
+        </div>
+      </div>
     {/if}
   </div>
+  <div class="pz-settings-foot">
+    {#if !inRun && puzzles.filtered > 0}<button class="link-btn" onclick={() => puzzles.setFilters((f) => Object.assign(f, { kinds: [], colors: [], phases: [], theme: "" }))}>{m.puzzles.settings.reset}</button>{/if}
+    <button class="btn sm" onclick={() => puzzles.toggleSettings(false)}>{m.puzzles.settings.done}</button>
+  </div>
+{/snippet}
+
+{#snippet themeOptions(weak: { theme: string; allowed: number; missed: number }[], groups: { group: string; themes: string[] }[])}
+  {#if weak.length}
+    <optgroup label={m.puzzles.settings.weakGroup}>
+      {#each weak as w (w.theme)}<option value={w.theme}>{fmt(m.puzzles.settings.weakOption, { theme: cap(themeName(w.theme)), counts: weakCounts(w).join(", ") })}</option>{/each}
+    </optgroup>
+  {/if}
+  {#each groups as g (g.group)}
+    <optgroup label={m.puzzles.themeGroups[g.group as keyof typeof m.puzzles.themeGroups]}>
+      {#each g.themes as t (t)}<option value={t}>{cap(themeName(t))}</option>{/each}
+    </optgroup>
+  {/each}
 {/snippet}
 
 {#snippet resultIcon(result: string)}
@@ -322,104 +428,28 @@
 
   <aside class="panel rv-panel pz-panel" aria-label={m.puzzles.panel}>
     <header class="panel-head pz-head">
-      <PuzzleCategory />
-      <div class="seg sm pz-modes" role="group" aria-label={m.puzzles.runs.modeLabel}>
-        {#each MODES as md (md)}
-          <button aria-pressed={puzzles.mode === md} title={modeTitle(md)} onclick={() => puzzles.setMode(md)}>{m.puzzles.runs.modes[md]}</button>
-        {/each}
+      <!-- The title row: Puzzles | Endgames, at its right the settings button (variant B, owner
+           2026-12-18): it names what runs and carries the number of filters set; the sentence
+           of what is set on hover. It opens the settings in the task's place. -->
+      <div class="pz-title">
+        <PuzzleCategory />
+        <button
+          class="btn md filter-btn pz-set-btn"
+          aria-expanded={puzzles.settingsOpen}
+          aria-controls="pz-settings"
+          aria-label={fmt(m.puzzles.settings.buttonLabel, { mode: m.puzzles.runs.modes[puzzles.mode] }) + (!inRun && puzzles.filtered > 0 ? ", " + fmt(m.games.filtersActive, { n: puzzles.filtered }) : "")}
+          title={[say.main, say.also, m.puzzles.settings.changeTitle].filter(Boolean).join(" ")}
+          onclick={() => puzzles.toggleSettings()}
+        >
+          <SlidersHorizontal size={18} strokeWidth={1.9} aria-hidden="true" />{m.puzzles.runs.modes[puzzles.mode]}
+          {#if !inRun && puzzles.filtered > 0}<span class="badge-count" aria-hidden="true">{puzzles.filtered}</span>{/if}
+        </button>
       </div>
       {#if !inRun}
-        <div class="seg sm" role="group" aria-label={m.puzzles.sources}>
-          {#each sourceList as s (s)}
-            <button
-              aria-pressed={puzzles.sources.includes(s) && (s !== "lichess" || lichessAvailable)}
-              disabled={s === "lichess" && !lichessAvailable}
-              title={s === "lichess" && !lichessAvailable ? m.puzzles.sourceLichessMissing : undefined}
-              onclick={() => puzzles.toggleSource(s)}
-            >{s === "game" ? m.puzzles.sourceGames : m.puzzles.sourceLichess}</button>
-          {/each}
-        </div>
-        {#if puzzles.lichessOn}{@render level(false)}{/if}
-        {#if puzzles.weakOffered.length}
-          <div class="pz-weak" role="group" aria-labelledby="pz-weak-label">
-            <span class="label" id="pz-weak-label" title={m.puzzles.weakTitle}>{m.puzzles.weak}</span>
-            {#each puzzles.weakOffered as w (w.theme)}
-              <button
-                class="toggle"
-                aria-pressed={puzzles.filters.theme === w.theme}
-                title={m.puzzles.weakPick}
-                onclick={() => puzzles.setFilters((f) => (f.theme = f.theme === w.theme ? "" : w.theme))}
-              >{themeName(w.theme)}</button>
-              <span class="pz-weak-n num">{#each weakCounts(w) as part (part)}<span>{part}</span>{/each}</span>
-            {/each}
-          </div>
-        {/if}
-        <details class="disclosure pz-filters" open={puzzles.filtered > 0}>
-          <summary>{m.puzzles.filters}{#if puzzles.filtered > 0}<span class="count">{puzzles.filtered}</span>{/if}</summary>
-          <div class="pz-filter-rows">
-            <div class="seg sm" role="group" aria-label={m.puzzles.filters}>
-              {#each kinds as k (k)}
-                <button aria-pressed={puzzles.filters.kinds.includes(k)} onclick={() => puzzles.setFilters((f) => (f.kinds = toggle(f.kinds, k)))}>{m.puzzles.kinds[k]}</button>
-              {/each}
-            </div>
-            <div class="seg sm" role="group" aria-label={m.puzzles.filters}>
-              {#each colors as c (c)}
-                <button aria-pressed={puzzles.filters.colors.includes(c)} onclick={() => puzzles.setFilters((f) => (f.colors = toggle(f.colors, c)))}>{m.puzzles.colors[c]}</button>
-              {/each}
-            </div>
-            <div class="seg sm" role="group" aria-label={m.puzzles.filters}>
-              {#each phases as ph (ph)}
-                <button aria-pressed={puzzles.filters.phases.includes(ph)} onclick={() => puzzles.setFilters((f) => (f.phases = toggle(f.phases, ph)))}>{m.puzzles.phases[ph]}</button>
-              {/each}
-            </div>
-            <label class="pz-theme">
-              <span class="label">{m.puzzles.themeLabel}</span>
-              <select class="select" value={puzzles.filters.theme} onchange={(e) => puzzles.setFilters((f) => (f.theme = e.currentTarget.value))}>
-                <option value="">{m.puzzles.anyTheme}</option>
-                {#each themeGroups as g (g.group)}
-                  <optgroup label={m.puzzles.themeGroups[g.group]}>
-                    {#each g.themes as t (t)}<option value={t}>{themeName(t)}</option>{/each}
-                  </optgroup>
-                {/each}
-              </select>
-            </label>
-            {#if puzzles.filtered > 0}
-              <button class="link-btn" onclick={() => puzzles.setFilters((f) => Object.assign(f, { kinds: [], colors: [], phases: [], theme: "" }))}>{m.puzzles.resetFilters}</button>
-            {/if}
-          </div>
-        </details>
-        <p class="pz-count kvs">
-          {#each ["due", "fresh", "later"] as const as key (key)}
-            <span class="count"><b class="num">{puzzles.counts[key].toLocaleString("en-GB")}</b>{m.puzzles.countWords[key]}</span>
-          {/each}
-        </p>
         {#if dbUpdate}
           <p class="pz-notice">{m.puzzles.lichessUpdate} <button class="link-btn" onclick={() => app.showSettings("puzzles")}>{m.puzzles.lichessUpdateOpen}</button></p>
         {/if}
       {:else if run && isSet}
-        {#if run.phase !== "running"}
-          <label class="pz-theme">
-            <span class="label">{m.puzzles.runs.set.theme}</span>
-            <select class="select" value={puzzles.setTheme} onchange={(e) => puzzles.chooseSetTheme(e.currentTarget.value)}>
-              {#if !puzzles.setThemes.includes(puzzles.setTheme)}<option value={puzzles.setTheme}>{themeName(puzzles.setTheme)}</option>{/if}
-              {#each setThemeGroups as g (g.group)}
-                <optgroup label={m.puzzles.themeGroups[g.group]}>
-                  {#each g.themes as t (t)}<option value={t}>{themeName(t)}</option>{/each}
-                </optgroup>
-              {/each}
-            </select>
-          </label>
-          {#if puzzles.setWeak.length}
-            <div class="pz-weak" role="group" aria-labelledby="pz-set-weak">
-              <span class="label" id="pz-set-weak" title={m.puzzles.weakTitle}>{m.puzzles.runs.set.weak}</span>
-              {#each puzzles.setWeak as w (w.theme)}
-                <button class="toggle" aria-pressed={puzzles.setTheme === w.theme} onclick={() => puzzles.chooseSetTheme(w.theme)}>{themeName(w.theme)}</button>
-                <span class="pz-weak-n num">{#each weakCounts(w) as part (part)}<span>{part}</span>{/each}</span>
-              {/each}
-            </div>
-          {/if}
-        {/if}
-        {#if puzzles.lichessReady}{@render level(run.phase === "running")}{/if}
         {#if run.phase === "running" || run.phase === "over"}
         <div class="pz-run" aria-live="off">
           <div class="pz-run-stat">
@@ -475,10 +505,15 @@
     </header>
 
     <div class="panel-body" use:scrollEdge>
+      {#if puzzles.settingsOpen}
+        <div class="pz-settings" id="pz-settings">
+          {@render settingsRows()}
+        </div>
+      {:else}
       {#if showPuzzle && p}
         <div class="section">
           {#if replaying && run?.replay !== null && run?.replay !== undefined}<p class="pz-replay">{fmt(m.puzzles.runs.replayOf, { n: run.replay + 1 })}</p>{/if}
-          <div class="prompt"><SideSquare side={solver} label={null} size="lg" />{m.puzzles.toMove[solver]}</div>
+          <div class="prompt">{m.puzzles.toMove[solver]}</div>
           <div class="prompt-sub">{task}</div>
           {#if hintText && !finished}<p class="pz-hint"><Lightbulb size={16} strokeWidth={2} aria-hidden="true" />{hintText}</p>{/if}
           <p class="pz-feedback {feedback.tone ?? ''}" aria-live="polite">
@@ -503,7 +538,7 @@
             {#if p.source === "game"}
               <div class="label">{m.puzzles.why}</div>
               {#if why}
-                <p class="cur-why main">{#each why.segments as seg, k (k)}{#if "text" in seg}{seg.text}{:else}<span class="why-mv" class:key={seg.key}>{seg.san}</span>{/if}{/each}</p>
+                <p class="cur-why main">{#each why.segments as seg, k (k)}{#if "text" in seg}{seg.text}{:else if "move" in seg}<span class="why-mv" class:key={seg.key}>{seg.san}</span>{/if}{/each}</p>
               {:else}
                 <p class="cur-why">{m.puzzles.noReason}</p>
               {/if}
@@ -588,7 +623,18 @@
         {:else}
           <p class="meta">{m.puzzles.sessionEmpty}</p>
         {/if}
+        <div class="pz-sess-foot">
+          <p class="pz-count kvs">
+            {#each ["due", "fresh", "later"] as const as key (key)}
+              <span class="count"><b class="num">{puzzles.counts[key].toLocaleString("en-GB")}</b>{m.puzzles.countWords[key]}</span>
+            {/each}
+          </p>
+          {#if puzzles.lichessOn && ratingText}
+            <span class="pz-rating" title={puzzles.rating?.from_lichess ? m.puzzles.ratingFromLichess : m.puzzles.ratingTitle}>{m.puzzles.rating} <b class="num">{ratingText}</b></span>
+          {/if}
+        </div>
       </div>
+      {/if}
       {/if}
     </div>
 

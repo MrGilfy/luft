@@ -14,7 +14,7 @@ const defaults: Settings = {
   sound: { enabled: true, volume: 70 },
   puzzles: { repeat_own: true },
   endgames: { folder: null, lichess_api: false },
-  openings: { play_on: true },
+  openings: { play_on: true, explorer_band: null, explorer_speed: "rapid" },
   review: { voice: "standard" },
   updates: { check: null, dismissed: null },
 };

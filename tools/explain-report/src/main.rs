@@ -4,12 +4,12 @@
 //! sentences are the app's own: `app/scripts/explain-report.mjs` renders them with
 //! `app/src/lib/explain.ts` (needs Node and the app's `node_modules`).
 //!
-//!   cargo run --release -p explain-report [-- --games 5] [--game <id>]... [--facts] [--lines] [--voice burl] [--out file.md]
+//!   cargo run --release -p explain-report [-- --games 5] [--game <id>]... [--facts] [--lines] [--voice burl|mila] [--out file.md]
 //!
 //! `--facts`: the evaluations and the facts as JSON under each move; `--lines`: the position
 //! and the engine lines before and after the move (SAN, evaluations from White's side);
-//! `--voice burl`: the sentences in Burl's voice, with his rare words after your good moves
-//! and his closing line, as the review shows them.
+//! `--voice burl` or `--voice mila`: the sentences in that coach's voice, with the rare words
+//! after your good moves, the closing line and (Mila) the terms' boxes, as the review shows them.
 
 use std::{
     fs,
@@ -46,7 +46,7 @@ fn options() -> Options {
             "--game" => o.ids.push(args.next().and_then(|v| v.parse().ok()).expect("--game <id>")),
             "--facts" => o.facts = true,
             "--lines" => o.lines = true,
-            "--voice" => o.voice = Some(args.next().filter(|v| v == "burl" || v == "standard").expect("--voice burl|standard")),
+            "--voice" => o.voice = Some(args.next().filter(|v| v == "burl" || v == "mila" || v == "standard").expect("--voice burl|mila|standard")),
             "--out" => o.out = Some(args.next().expect("--out <file>")),
             other => panic!("unknown option {other}; see the header of tools/explain-report/src/main.rs"),
         }

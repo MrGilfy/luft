@@ -227,7 +227,65 @@ pub(crate) fn where_clause(filter: &GameFilter) -> (String, Vec<Value>) {
     (clause, values)
 }
 
+/// The user's rating in one pool (a platform and a time control: different scales, never mixed),
+/// for the rating line above the game list.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct RatingLine {
+    pub source: String,
+    pub time_class: String,
+    /// Rated games in this pool with the user's rating.
+    pub games: i64,
+    /// Of the user's last 60 rated games (within the filter), how many are in this pool.
+    pub recent: i64,
+    /// The last 20: played at, the user's rating after the game, the outcome; oldest first.
+    pub points: Vec<(i64, i32, Option<String>)>,
+}
+
 impl Store {
+    /// Every rating pool with rated games, within the filter's platforms and time controls only
+    /// (the other filters do not narrow a rating history). Played most lately first.
+    pub fn rating_lines(&self, filter: &GameFilter) -> Result<Vec<RatingLine>> {
+        let pools = GameFilter { sources: filter.sources.clone(), time_classes: filter.time_classes.clone(), ..GameFilter::default() };
+        let (clause, values) = where_clause(&pools);
+        let sql = format!(
+            "SELECT source, time_class, played_at,
+                CASE user_color WHEN 'white' THEN white_rating_after ELSE black_rating_after END AS own, user_outcome
+             FROM games
+             WHERE {clause} AND rated = 1 AND source != 'pgn' AND time_class IS NOT NULL AND user_color IS NOT NULL
+                AND (CASE user_color WHEN 'white' THEN white_rating_after ELSE black_rating_after END) IS NOT NULL
+             ORDER BY played_at DESC, id DESC"
+        );
+        let mut lines: Vec<RatingLine> = Vec::new();
+        let mut stmt = self.conn.prepare_cached(&sql)?;
+        let mut rows = stmt.query(params_from_iter(values))?;
+        let mut seen = 0usize;
+        while let Some(r) = rows.next()? {
+            let (source, time_class): (String, String) = (r.get(0)?, r.get(1)?);
+            let point = (r.get::<_, i64>(2)?, r.get::<_, i32>(3)?, r.get::<_, Option<String>>(4)?);
+            let i = match lines.iter().position(|l| l.source == source && l.time_class == time_class) {
+                Some(i) => i,
+                None => {
+                    lines.push(RatingLine { source, time_class, games: 0, recent: 0, points: Vec::new() });
+                    lines.len() - 1
+                }
+            };
+            let line = &mut lines[i];
+            line.games += 1;
+            if seen < 60 {
+                line.recent += 1;
+            }
+            if line.points.len() < 20 {
+                line.points.push(point);
+            }
+            seen += 1;
+        }
+        for line in &mut lines {
+            line.points.reverse();
+        }
+        lines.sort_by_key(|l| (std::cmp::Reverse(l.recent), std::cmp::Reverse(l.games)));
+        Ok(lines)
+    }
+
     /// One page of games, newest first.
     pub fn list_games(&self, filter: &GameFilter, after: Option<Cursor>, limit: u32) -> Result<GamePage> {
         let (mut clause, mut values) = where_clause(filter);

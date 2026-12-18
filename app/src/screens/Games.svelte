@@ -1,6 +1,7 @@
 <script lang="ts">
   // Review area, game list: one calm column of two-line rows,
-  // search and period visible, everything else behind "Filters". A click opens the review.
+  // search visible, the filters (period first) behind "Filters" as choice rows, what they keep
+  // as a sentence beside the button. A click opens the review.
   // Also: sync status, PGN import (file dialog, Ctrl+O, drag and drop onto this screen only).
   import { onMount, tick } from "svelte";
   import FileUp from "@lucide/svelte/icons/file-up";
@@ -10,43 +11,63 @@
   import GameMarks from "../components/GameMarks.svelte";
   import ImportDialogs from "../components/ImportDialogs.svelte";
   import RatingSpark from "../components/RatingSpark.svelte";
-  import SideSquare from "../components/SideSquare.svelte";
+  import SidePawn from "../components/SidePawn.svelte";
   import StatusBar from "../components/StatusBar.svelte";
   import { app } from "../lib/app.svelte";
   import { dayGroup, other, player, ratingChange, signed, timeControl, timeOfDay } from "../lib/format";
-  import { activeCount, games, isFiltered, type Mode, type Period, type TimeGroup } from "../lib/games.svelte";
+  import Choice, { type Option } from "../components/Choice.svelte";
+  import { activeCount, filterSentence, games, isFiltered, timeGroupsOf, type Mode, type TimeGroup } from "../lib/games.svelte";
+  import { PERIODS } from "../lib/period";
   import { fmt, m } from "../lib/i18n";
-  import { ipc, type GameRow, type Outcome, type Side, type Source } from "../lib/ipc";
+  import { inApp, ipc, type GameRow, type Outcome, type Side, type Source } from "../lib/ipc";
   import { settings } from "../lib/settings.svelte";
   import { scrollEdge } from "../lib/scrollEdge";
 
-  const groups: { label: string; key: "sources" | "times" | "outcomes" | "colors" | "modes"; options: [string, string][] }[] = [
-    { label: m.games.source, key: "sources", options: (["lichess", "chesscom", "pgn"] as Source[]).map((s) => [s, m.games.sources[s]]) },
-    {
-      label: m.games.time,
-      key: "times",
-      options: (["bullet", "blitz", "rapid", "classical", "daily"] as TimeGroup[]).map((t) => [t, m.games.timeClasses[t]]),
-    },
-    { label: m.games.result, key: "outcomes", options: (["win", "draw", "loss"] as Outcome[]).map((o) => [o, m.games.outcomes[o]]) },
-    { label: m.games.color, key: "colors", options: (["white", "black"] as Side[]).map((c) => [c, m.games.sides[c]]) },
-    { label: m.games.mode, key: "modes", options: (["rated", "casual"] as Mode[]).map((x) => [x, m.games.modes[x]]) },
-  ];
-  const periods: { value: Period; label: string }[] = [
-    { value: "all", label: m.games.periodAll },
-    { value: "7", label: m.games.period7 },
-    { value: "30", label: m.games.period30 },
-    { value: "365", label: m.games.period365 },
-    { value: "custom", label: m.games.periodCustom },
-  ];
+  type Key = "sources" | "times" | "outcomes" | "colors" | "modes";
+  /** The filter rows; sources and time controls offer only what there are games for, and a row
+   *  with a single choice is left out (as in Insights). */
+  const rows = $derived.by((): { label: string; key: Key; options: Option<string>[] }[] => {
+    const o = games.options;
+    const sources = (o?.sources ?? (["lichess", "chesscom", "pgn"] as Source[])).map((s) => ({ value: s, label: m.games.sources[s] }));
+    const times = (o ? timeGroupsOf(o.time_classes) : (["bullet", "blitz", "rapid", "classical", "daily"] as TimeGroup[])).map((t) => ({ value: t, label: m.games.timeClasses[t] }));
+    return [
+      { label: m.games.source, key: "sources" as const, options: sources },
+      { label: m.games.time, key: "times" as const, options: times },
+      { label: m.games.result, key: "outcomes" as const, options: (["win", "draw", "loss"] as Outcome[]).map((x) => ({ value: x, label: m.games.outcomes[x] })) },
+      { label: m.games.color, key: "colors" as const, options: (["white", "black"] as Side[]).map((x) => ({ value: x, label: m.games.sides[x] })) },
+      { label: m.games.mode, key: "modes" as const, options: (["rated", "casual"] as Mode[]).map((x) => ({ value: x, label: m.games.modes[x] })) },
+    ].filter((r) => r.options.length > 1);
+  });
+  const periodOptions = PERIODS.map((p) => ({ value: p, label: m.choice.periods[p] }));
 
   const f = $derived(games.filters);
   const count = $derived(activeCount(f));
   const linked = $derived(Object.values(settings.value.accounts).some(Boolean));
   const summary = $derived(games.summary);
   let showDetails = $state(false);
-  let popover = $state(false);
+  // Design checks in a plain browser: `&filters` opens the popover.
+  let popover = $state(!inApp && import.meta.env.DEV && typeof location !== "undefined" && new URLSearchParams(location.search).has("filters"));
   let searchInput = $state<HTMLInputElement>();
   let filterButton = $state<HTMLButtonElement>();
+  let pop = $state<HTMLDivElement>();
+  let popLeft = $state(0);
+  let popMax = $state(600);
+
+  /** The popover under its button, but always inside the window: it moves left as far as it
+   *  must and scrolls inside when the window is low (Done stays in view). */
+  function placePopover() {
+    if (!pop || !filterButton) return;
+    const bar = pop.offsetParent as HTMLElement | null;
+    const room = (bar?.clientWidth ?? window.innerWidth) - pop.offsetWidth - 16;
+    popLeft = Math.max(0, Math.min(filterButton.offsetLeft, room));
+    popMax = Math.max(160, window.innerHeight - pop.getBoundingClientRect().top - 16);
+  }
+  $effect(() => {
+    if (!popover || !pop) return;
+    placePopover();
+    window.addEventListener("resize", placePopover);
+    return () => window.removeEventListener("resize", placePopover);
+  });
   let feedWrap = $state<HTMLDivElement>();
   let query = $state(games.filters.query);
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
@@ -67,13 +88,6 @@
     searchTimer = setTimeout(() => games.setFilters((x) => (x.query = query)), 200);
   }
 
-  function toggle(key: (typeof groups)[number]["key"], value: string) {
-    games.setFilters((x) => {
-      const list = x[key] as string[];
-      (x[key] as string[]) = list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
-    });
-  }
-
   function resetFilters() {
     games.setFilters((x) => {
       x.sources = [];
@@ -81,6 +95,7 @@
       x.outcomes = [];
       x.colors = [];
       x.modes = [];
+      x.period = "all";
     });
   }
 
@@ -171,7 +186,7 @@
           {m.games.summaryNone}
         {/if}
       </p>
-      <RatingSpark rows={games.rows} />
+      <RatingSpark />
     </div>
     <div class="head-actions">
       <button class="btn md ghost" onclick={() => games.pickAndImport()}>
@@ -213,34 +228,35 @@
         />
         <span class="kbd">/</span>
       </label>
-      <select class="select" aria-label={m.games.period} value={f.period} onchange={(e) => games.setFilters((x) => (x.period = e.currentTarget.value as Period))}>
-        {#each periods as p (p.value)}<option value={p.value}>{p.label}</option>{/each}
-      </select>
-      {#if f.period === "custom"}
-        <label class="date"><span class="visually-hidden">{m.games.from}</span>
-          <input class="field" type="date" value={f.from} onchange={(e) => games.setFilters((x) => (x.from = e.currentTarget.value))} />
-        </label>
-        <span class="dash">–</span>
-        <label class="date"><span class="visually-hidden">{m.games.to}</span>
-          <input class="field" type="date" value={f.to} onchange={(e) => games.setFilters((x) => (x.to = e.currentTarget.value))} />
-        </label>
-      {/if}
       <button class="btn md filter-btn" aria-expanded={popover} aria-haspopup="dialog" bind:this={filterButton} onclick={() => (popover = !popover)}>
         <SlidersHorizontal size={18} strokeWidth={1.9} aria-hidden="true" />{m.games.filters}
         {#if count > 0}<span class="badge-count" aria-label={fmt(m.games.filtersActive, { n: count })}>{count}</span>{/if}
       </button>
+      <span class="say filter-say">{filterSentence(f)}</span>
       {#if popover}
-        <div class="popover" role="dialog" aria-label={m.games.filters} style:left="{filterButton?.offsetLeft ?? 0}px">
-          {#each groups as group (group.key)}
-            <div class="pop-row">
-              <span class="label">{group.label}</span>
-              <div class="seg sm" role="group" aria-label={group.label}>
-                {#each group.options as [value, label] (value)}
-                  <button aria-pressed={(f[group.key] as string[]).includes(value)} onclick={() => toggle(group.key, value)}>{label}</button>
-                {/each}
-              </div>
+        <div class="popover" role="dialog" aria-label={m.games.filters} bind:this={pop} style:left="{popLeft}px" style:--pop-max="{popMax}px">
+          <div class="crows">
+            <div class="crow">
+              <span class="lab" id="gf-period">{m.choice.period}</span>
+              <div class="ctl"><Choice label={m.choice.period} options={periodOptions} value={f.period} onchange={(v) => games.setFilters((x) => (x.period = v))} /></div>
             </div>
-          {/each}
+            {#if f.period === "custom"}
+              <div class="crow">
+                <span class="lab"></span>
+                <div class="ctl dates">
+                  <input class="field" type="date" aria-label={m.choice.from} value={f.from} onchange={(e) => games.setFilters((x) => (x.from = e.currentTarget.value))} />
+                  <span>{m.choice.dateTo}</span>
+                  <input class="field" type="date" aria-label={m.choice.to} value={f.to} onchange={(e) => games.setFilters((x) => (x.to = e.currentTarget.value))} />
+                </div>
+              </div>
+            {/if}
+            {#each rows as row (row.key)}
+              <div class="crow">
+                <span class="lab">{row.label}</span>
+                <div class="ctl"><Choice multi label={row.label} options={row.options} values={f[row.key] as string[]} onchangeall={(v) => games.setFilters((x) => ((x[row.key] as string[]) = v))} /></div>
+              </div>
+            {/each}
+          </div>
           <div class="pop-foot">
             <button class="link-btn" onclick={resetFilters}>{m.games.reset}</button>
             <button class="btn sm" onclick={() => (popover = false)}>{m.games.done}</button>
@@ -298,8 +314,7 @@
                     {/if}
                   </div>
                   <div class="l2">
-                    {#if row.user_color}<SideSquare side={row.user_color} />{/if}
-                    <span class="op-name">{row.opening_name ?? (row.variant === "chess960" ? m.game.chess960 : row.variant === "from-position" ? m.game.fromPosition : "")}</span>
+                    <span class="op-name">{#if row.user_color}<SidePawn side={row.user_color} />{/if}{row.opening_name ?? (row.variant === "chess960" ? m.game.chess960 : row.variant === "from-position" ? m.game.fromPosition : "")}</span>
                   </div>
                 </div>
                 <!-- Structure instead of separators: the time class over the time control, then where and when. -->
@@ -366,13 +381,6 @@
   }
   .no-match {
     flex: 1;
-  }
-  .date .field {
-    height: var(--control-md);
-    font-size: var(--text-md);
-  }
-  .dash {
-    color: var(--faint);
   }
   .btn:disabled {
     opacity: 0.55;

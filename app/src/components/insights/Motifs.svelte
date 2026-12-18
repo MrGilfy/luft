@@ -12,6 +12,7 @@
   import MiniBoard from "./MiniBoard.svelte";
   import { motifsSentence } from "./findings";
   import { around, cap, motifName } from "./names";
+  import Choice from "../Choice.svelte";
 
   let { report }: { report: InsightsReport } = $props();
   const t = $derived(report.motifs);
@@ -61,16 +62,8 @@
     <span class="aside">{way === "allowed" ? m.insights.inGamesAllowed : m.insights.inGamesMissed}</span>
   </div>
   <div class="ins-chart-head">
-    <div class="seg sm" role="group" aria-label={m.insights.motifLabel}>
-      {#each t.top as s (s.theme)}
-        <button aria-pressed={series === s} onclick={() => (picked = s.theme)}>{cap(motifName(s.theme))}</button>
-      {/each}
-    </div>
-    <div class="seg sm" role="group" aria-label={m.insights.wayLabel}>
-      {#each ["allowed", "missed"] as const as w (w)}
-        <button aria-pressed={way === w} onclick={() => (way = w)}>{m.insights.wayNames[w]}</button>
-      {/each}
-    </div>
+    <Choice inline label={m.insights.motifLabel} options={t.top.map((s) => ({ value: s.theme, label: cap(motifName(s.theme)) }))} value={series?.theme} onchange={(v) => (picked = v)} />
+    <Choice inline label={m.insights.wayLabel} options={(["allowed", "missed"] as const).map((w) => ({ value: w, label: m.insights.wayNames[w] }))} value={way} onchange={(w) => (way = w)} />
   </div>
   {#if boards.length}
     <div class="ins-mboards">

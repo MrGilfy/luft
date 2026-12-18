@@ -125,10 +125,15 @@ impl Store {
 
     /// Sources, time classes and computer games among the games whose side is known.
     pub fn insight_options(&self) -> Result<InsightOptions> {
+        self.filter_options(true)
+    }
+
+    /// Sources, time classes and computer games among the games, all of them or (`known_side`)
+    /// those whose side is known: the filters offer only what there are games for.
+    pub fn filter_options(&self, known_side: bool) -> Result<InsightOptions> {
         let mut options = InsightOptions::default();
-        let mut stmt = self.conn.prepare_cached(
-            "SELECT DISTINCT source, time_class FROM games WHERE user_color IS NOT NULL AND user_outcome IS NOT NULL",
-        )?;
+        let known = if known_side { "user_color IS NOT NULL AND user_outcome IS NOT NULL" } else { "1" };
+        let mut stmt = self.conn.prepare_cached(&format!("SELECT DISTINCT source, time_class FROM games WHERE {known}"))?;
         let pairs = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?)))?;
         for pair in pairs {
             let (source, class) = pair?;
@@ -147,7 +152,7 @@ impl Store {
         options.time_classes.sort_by_key(|c| TimeClass::ALL.iter().position(|x| x == c));
         options.computers = self
             .conn
-            .query_row("SELECT 1 FROM games WHERE vs_computer = 1 AND user_color IS NOT NULL LIMIT 1", [], |_| Ok(()))
+            .query_row(&format!("SELECT 1 FROM games WHERE vs_computer = 1 AND {known} LIMIT 1"), [], |_| Ok(()))
             .optional()?
             .is_some();
         Ok(options)

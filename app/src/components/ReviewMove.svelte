@@ -11,6 +11,7 @@
   import { fmt, m } from "../lib/i18n";
   import { evalChange, lineLabels, moveLabel, moveNumberOf, sideName } from "../lib/review-labels";
   import { keyMoments as keyMomentsOf, type Sentence } from "../lib/explain";
+  import { termNote } from "../lib/coach";
   import { review, type Node } from "../lib/review.svelte";
 
   const g = $derived(review.detail?.game ?? null);
@@ -30,14 +31,16 @@
   const anchor = $derived(node ? review.anchorPly() : 0);
   const lastMove = $derived(main.length ? moveNumberOf(main.length) : 0);
   /** The explanation of the current move of the game (inaccuracy to blunder, both players), in
-   *  the chosen voice; Burl's rare word after a good move of yours. */
+   *  the chosen voice; the coach's rare word after a good move of yours, and (Mila) the terms
+   *  explained at this move. */
   const said = $derived(mr && node ? review.said(node) : []);
-  const burl = $derived(said.some((s) => s.coach));
+  const coach = $derived(said.some((s) => s.coach) ? review.voiced?.coach ?? null : null);
   const quiet = $derived(review.quietWord(node));
+  const notes = $derived(review.termNotes(node));
 </script>
 
 {#snippet sentence(s: Sentence, mistake: Node)}
-  {#each s.segments as seg, k (k)}{#if "text" in seg}{seg.text}{:else}<button class="why-mv" class:key={seg.key} title={seg.key ? m.explain.keyMove : undefined} onclick={() => s.line && review.showFactLine(mistake, s.line, seg.move)}>{seg.san}</button>{/if}{/each}
+  {#each s.segments as seg, k (k)}{#if "text" in seg && seg.term}<span class="term" title={termNote(seg.term)}>{seg.text}</span>{:else if "text" in seg}{seg.text}{:else if "better" in seg}<button class="why-mv" title={m.review.showBetterLine} onclick={() => review.showBetterLine()}>{seg.san}</button>{:else}<button class="why-mv" class:key={seg.key} title={seg.key ? m.explain.keyMove : undefined} onclick={() => s.line && review.showFactLine(mistake, s.line, seg.move)}>{seg.san}</button>{/if}{/each}
 {/snippet}
 
 <div class="cur">
@@ -154,7 +157,7 @@
         <p class="cur-why" class:main={i === 0} class:unsure={s.unsure}>{#if s.unsure}<span class="label">{m.explain.positional.label}</span>{" "}{/if}{@render sentence(s, node)}</p>
       {/each}
     {/snippet}
-    {#if burl}<Coach>{@render why()}</Coach>{:else}{@render why()}{/if}
+    {#if coach}<Coach {coach} {notes}>{@render why()}</Coach>{:else}{@render why()}{/if}
     {#if PROBLEMS.includes(cls) && node.parent}
       {@const best = review.bestLine(node)}
       {@const sans = review.lineSan(node.parent, best)}
@@ -183,14 +186,14 @@
           <div class="best-move plain">{lineLabels(node.parent.ply, sans)[0]}{#if score}<span class="ev">{formatScore(score)}</span>{/if}</div>
         </div>
       {/if}
-      {#if quiet}<Coach quiet><p class="cur-why">{quiet}</p></Coach>{/if}
+      {#if quiet && review.voiced}<Coach coach={review.voiced.coach} quiet><p class="cur-why">{quiet}</p></Coach>{/if}
     {:else if cls === "book"}
       <p class="note">{g?.opening_name ? fmt(m.review.bookNote, { name: g.opening_name }) : m.review.bookNoteBare}</p>
     {:else if cls === "forced"}
       <p class="note">{m.review.forcedNote}</p>
     {:else if !said.length}
       <p class="note">{mr.is_only_move ? m.review.onlyMove : m.review.firstChoice}</p>
-      {#if quiet}<Coach quiet><p class="cur-why">{quiet}</p></Coach>{/if}
+      {#if quiet && review.voiced}<Coach coach={review.voiced.coach} quiet><p class="cur-why">{quiet}</p></Coach>{/if}
     {/if}
   {:else if node}
     <!-- Start position, or a game without analysis yet. -->

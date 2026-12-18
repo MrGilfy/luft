@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Luft
-Comment=Review your finished chess games and train on your own computer
+Comment=Play chess and review your games
 Exec=luft
 Icon=io.github.mrgilfy.luft
 Terminal=false

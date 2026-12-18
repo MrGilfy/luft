@@ -55,10 +55,22 @@ export interface Extra {
   engine: boolean;
 }
 
+/** A lesson's Try phase (docs/opening-lessons-plan.md): practice, nothing is recorded and
+ *  nothing is played on. A wrong move first gets the lesson's sentence for that move as the hint;
+ *  a second one the arrow. */
+export interface Practice {
+  /** The lesson's sentence for the move at this ply, if it has one. */
+  sentence: (ply: number) => string | null;
+  /** Called when the line is played to its end. */
+  onDone: () => void;
+}
+
 interface Feedback {
   tone: "ok" | "bad" | "wait" | null;
   /** What to say, filled in by the screen from the catalog. */
-  kind: "fine" | "wrong" | "weak" | "thinking" | "engineError" | null;
+  kind: "fine" | "wrong" | "remember" | "weak" | "thinking" | "engineError" | null;
+  /** The lesson's sentence ("remember"). */
+  text?: string;
   san?: string;
   better?: string;
   cls?: MoveClassId | null;
@@ -88,6 +100,10 @@ class DrillStore {
   playedOn = $state(false);
   /** The line was due when the run started (else it is practice). */
   wasDue = $state(true);
+  /** A lesson's Try phase: nothing recorded (see `Practice`). */
+  practice = $state.raw<Practice | null>(null);
+  /** Wrong moves at the move now asked for (a lesson shows the arrow at the second). */
+  #wrongHere = 0;
   error = $state<string | null>(null);
 
   #startedAt = 0;
@@ -171,9 +187,18 @@ class DrillStore {
 
   /** Starts a session with `lines`, from `index`. `onSaved` gets each line after its run. */
   start(lines: LearnedLine[], index = 0, onSaved: (l: LearnedLine) => void = () => {}) {
+    this.practice = null;
     this.queue = lines;
     this.#onSaved = onSaved;
     this.#begin(index);
+  }
+
+  /** A lesson's Try phase: `line` (a line not on the list needs no id) as practice. */
+  startPractice(line: LearnedLine, practice: Practice) {
+    this.practice = practice;
+    this.queue = [line];
+    this.#onSaved = null;
+    this.#begin(0);
   }
 
   /** The same line again (practice: it moves up only when due). */
@@ -200,6 +225,7 @@ class DrillStore {
     this.queue = [];
     this.index = 0;
     this.phase = "done";
+    this.practice = null;
   }
 
   #begin(index: number) {
@@ -219,6 +245,7 @@ class DrillStore {
     this.playedOn = false;
     this.wasDue = this.line() ? isDue(this.line()!, Date.now()) : true;
     this.error = null;
+    this.#wrongHere = 0;
     this.cards = Object.fromEntries(yourPlies(this.line()?.moves.length ?? 0, this.side()).map((i) => [i, "pending" as CardState]));
     this.#startedAt = Date.now();
     this.#continue();
@@ -271,6 +298,7 @@ class DrillStore {
       sounds.play(soundFor(san));
       if (this.cards[this.ply] === "now") this.cards[this.ply] = "solved";
       this.ply++;
+      this.#wrongHere = 0;
       this.arrow = null;
       this.hintSquare = null;
       this.feedback = { tone: "ok", kind: "fine", san };
@@ -283,10 +311,18 @@ class DrillStore {
     sounds.play("wrong");
     this.temp = uci;
     this.phase = "wrong";
+    this.#wrongHere++;
     const better = wanted ? makeSan(pos, wanted) : want;
-    this.arrow = [want.slice(0, 2), want.slice(2, 4)];
-    this.hintSquare = null;
-    this.feedback = { tone: "bad", kind: "wrong", san, better };
+    const sentence = this.practice?.sentence(this.ply) ?? null;
+    if (this.practice && sentence && this.#wrongHere === 1 && !this.arrow) {
+      // A lesson: first the reason the line's move is played, then (a second miss) the arrow.
+      this.hintSquare = null;
+      this.feedback = { tone: "bad", kind: "remember", san, text: sentence };
+    } else {
+      this.arrow = [want.slice(0, 2), want.slice(2, 4)];
+      this.hintSquare = null;
+      this.feedback = { tone: "bad", kind: "wrong", san, better };
+    }
     this.#timer = setTimeout(() => (this.temp = null), WRONG_MS);
   }
 
@@ -323,6 +359,13 @@ class DrillStore {
     const l = this.line();
     if (!l) return;
     this.result = resultOf(this.shown, this.hints, this.mistakes);
+    if (this.practice) {
+      // A lesson records nothing and does not play on.
+      sounds.play(this.result === "solved" ? "correct" : "end");
+      this.phase = "done";
+      this.practice.onDone();
+      return;
+    }
     this.playedOn = settings.value.openings.play_on;
     sounds.play(this.result === "solved" ? "correct" : "end");
     try {

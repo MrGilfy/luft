@@ -7,8 +7,10 @@ import { makeFen, parseFen } from "chessops/fen";
 import { makeSan, parseSan } from "chessops/san";
 import { makeUci, parseUci } from "chessops/util";
 import { mockInsights } from "./mockInsights";
+import { MOCK_LESSONS } from "./mockLesson";
+import { MOCK_EXPLORER, MOCK_EXPLORER_MONTH } from "./mockExplorer";
 import { mockCards, mockFinish, mockLearn, mockLearned, mockOpening, mockPlayOn, mockSearch, mockUnlearn } from "./mockOpenings";
-import type { LearnedAttempt, NewLine, Side } from "./ipc";
+import type { ExplorerAnswer, ExplorerBand, ExplorerStatus, LearnedAttempt, NewLine, RatingLine, Side } from "./ipc";
 import type { AnalysisStatus, DrillInfo, DrillStart, EndgameMoveReply, EndgameScanStatus, EndgameTablesStatus, LichessDbStatus, RatingView, Fact, FactLine, GameDetail, MoveFacts, PieceAt, GamePage, GameRow, MoveReview, Settings, StoredReview, PuzzleItem, RunInfo, RunMode, RunRecord, RunSaved, RunSummary, SetInfo, Summary, SyncStatus, Theme } from "./ipc";
 
 const MOVES =
@@ -426,14 +428,39 @@ export function mockCall(command: string, args?: Record<string, unknown>): unkno
         sound: { enabled: true, volume: 70 },
         puzzles: { repeat_own: true },
         endgames: { folder: null, lichess_api: false },
-        openings: { play_on: true },
-        // ?voice=burl: the review in Burl's voice.
-        review: { voice: new URLSearchParams(location.search).get("voice") === "burl" ? "burl" : "standard" },
+        // ?band=none: the explorer asks for the band; ?band=1000-1400 etc.; ?speed=blitz.
+        openings: {
+          play_on: true,
+          explorer_band: new URLSearchParams(location.search).get("band") === "none" ? null : ((new URLSearchParams(location.search).get("band") ?? "1400-1800") as ExplorerBand),
+          explorer_speed: new URLSearchParams(location.search).get("speed") === "blitz" ? "blitz" : "rapid",
+        },
+        // ?voice=burl or ?voice=mila: the review in a coach's voice.
+        review: { voice: (["burl", "mila"] as const).find((v) => v === new URLSearchParams(location.search).get("voice")) ?? "standard" },
         updates: { check: flag("update") ? true : null, dismissed: null },
       } satisfies Settings;
     case "games_list": {
       const limit = Number(args?.limit ?? 100);
       return { rows: ALL.slice(0, limit), next: null } satisfies GamePage;
+    }
+    case "games_options":
+      return { sources: ["chesscom", "lichess", "pgn"], time_classes: ["bullet", "blitz", "rapid"], computers: true };
+    case "games_rating_lines": {
+      const f = (args?.filter ?? {}) as { sources?: string[]; time_classes?: string[] };
+      const lines: RatingLine[] = [];
+      let seen = 0;
+      for (const r of ALL) {
+        const own = r.user_color === "white" ? r.white.rating_after : r.user_color === "black" ? r.black.rating_after : null;
+        if (r.rated !== true || r.source === "pgn" || !r.time_class || own === null) continue;
+        if (f.sources?.length && !f.sources.includes(r.source)) continue;
+        if (f.time_classes?.length && !f.time_classes.includes(r.time_class)) continue;
+        let line = lines.find((l) => l.source === r.source && l.time_class === r.time_class);
+        if (!line) lines.push((line = { source: r.source as RatingLine["source"], time_class: r.time_class as RatingLine["time_class"], games: 0, recent: 0, points: [] }));
+        line.games++;
+        if (seen++ < 60) line.recent++;
+        if (line.points.length < 20) line.points.push([r.played_at, own, r.outcome as RatingLine["points"][number][2]]);
+      }
+      for (const l of lines) l.points.reverse();
+      return lines.sort((a, b) => b.recent - a.recent || b.games - a.games);
     }
     case "games_summary":
       return { total: ALL.length, won: 24, drawn: 12, lost: 24 } satisfies Summary;
@@ -544,6 +571,45 @@ export function mockCall(command: string, args?: Record<string, unknown>): unkno
       return mockSearch(String(args?.query ?? ""), (args?.side as Side) ?? "white");
     case "library_opening":
       return mockOpening(String(args?.id));
+    case "explorer_status": {
+      // ?ex=none / downloading / installed (default) / newer.
+      const v = new URLSearchParams(location.search).get("ex") ?? "installed";
+      const installed = { month: MOCK_EXPLORER_MONTH, games: 2_667_103, bytes: 16_242_864, note: "sample of 9.5 million games", newer: v === "newer", damaged: null };
+      return {
+        phase: v === "downloading" ? "downloading" : "idle",
+        downloaded: 2_100_000,
+        total: 5_000_000,
+        error: null,
+        installed: v === "none" || v === "downloading" ? null : installed,
+        remote: null,
+        checked_at: null,
+        partial: 0,
+      } satisfies ExplorerStatus;
+    }
+    case "explorer_lookup": {
+      // ?ex=none: not downloaded; ?ex=newer: a file for a newer Luft.
+      const v = new URLSearchParams(location.search).get("ex");
+      if (v === "none" || v === "downloading") return { state: "missing" } satisfies ExplorerAnswer;
+      if (v === "newer") return { state: "newer" } satisfies ExplorerAnswer;
+      const key = String(args?.fen).split(" ").slice(0, 4).join(" ");
+      const slices = MOCK_EXPLORER[key];
+      const bands: ExplorerBand[] = ["under-1000", "1000-1400", "1400-1800", "1800-2200", "2200-up"];
+      const base = args?.speed === "blitz" ? 0 : 6;
+      const own = slices?.[base + bands.indexOf(args?.band as ExplorerBand)];
+      const all = slices?.[base + 5];
+      const hit = own ?? all;
+      if (!hit) return { state: "few", month: MOCK_EXPLORER_MONTH } satisfies ExplorerAnswer;
+      return {
+        state: "moves",
+        month: MOCK_EXPLORER_MONTH,
+        total: hit.total,
+        fallback: !own,
+        moves: hit.moves.map(([uci, san, white, draws, black]) => ({ uci, san, white, draws, black })),
+        note: null,
+      } satisfies ExplorerAnswer;
+    }
+    case "opening_lesson":
+      return MOCK_LESSONS[String(args?.id)] ?? null;
     case "learned_lines":
       return mockLearned();
     case "learn_line":

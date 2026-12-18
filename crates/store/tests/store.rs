@@ -427,3 +427,38 @@ fn insights_read_the_users_side_and_selections_and_ask_for_analysis() {
     // 1 ms for the 8 half-moves of the first analysis of that game.
     assert_eq!(store.ms_per_ply().unwrap(), Some(0.125));
 }
+
+#[test]
+fn rating_lines_keep_pools_apart_and_follow_platform_and_time_filters_only() {
+    let mut store = Store::open_in_memory().unwrap();
+    let mut games = Vec::new();
+    // 30 chess.com blitz games long ago, then 10 Lichess rapid games lately.
+    for i in 0..40i64 {
+        let mut g = game(&format!("live/{i}"), Side::White, GameResult::WhiteWins, 1000 * i, ITALIAN);
+        g.white.rating_after = Some(1500 + i as i32);
+        if i >= 30 {
+            g.source = Source::Lichess;
+            g.time_class = Some(TimeClass::Rapid);
+            g.white.rating_after = Some(1800 + i as i32);
+        }
+        games.push(g);
+    }
+    let mut unrated = game("live/99", Side::White, GameResult::WhiteWins, 99_000, ITALIAN);
+    unrated.rated = Some(false);
+    unrated.white.rating_after = Some(1000);
+    games.push(unrated);
+    insert(&mut store, games, ImportedVia::Api);
+
+    let lines = store.rating_lines(&GameFilter::default()).unwrap();
+    let pools: Vec<(&str, &str, i64, i64)> = lines.iter().map(|l| (l.source.as_str(), l.time_class.as_str(), l.games, l.recent)).collect();
+    assert_eq!(pools, [("chesscom", "blitz", 30, 30), ("lichess", "rapid", 10, 10)], "never mixed; most played lately first");
+    let blitz = &lines[0];
+    assert_eq!(blitz.points.len(), 20, "the last 20");
+    assert_eq!((blitz.points[0].1, blitz.points[19].1), (1510, 1529), "oldest first, the unrated game left out");
+
+    // Only the platform and time filters narrow; a result filter does not.
+    let lichess = GameFilter { sources: vec![Source::Lichess], outcomes: vec![Outcome::Loss], ..Default::default() };
+    let lines = store.rating_lines(&lichess).unwrap();
+    assert_eq!(lines.len(), 1);
+    assert_eq!((lines[0].time_class.as_str(), lines[0].games), ("rapid", 10));
+}

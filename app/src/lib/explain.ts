@@ -7,8 +7,10 @@ import { formatScore } from "./board/eval";
 import type { Fact, FactLine, Hint, LiveScore, Motif, PieceAt, Trade } from "./ipc";
 import { fmt, m } from "./i18n";
 
-/** Part of a sentence: plain text, or a move of the fact's line (index into `line.san`). */
-export type Segment = { text: string } | { move: number; san: string; key: boolean };
+/** Part of a sentence: plain text, a move of the fact's line (index into `line.san`), a chess
+ *  term a coach explains (`term`, text all the same), or the better move after a mistake, which
+ *  shows the review's better line (`better`, a coach's sentence). */
+export type Segment = { text: string; term?: string } | { move: number; san: string; key: boolean } | { better: true; san: string };
 
 export interface Sentence {
   segments: Segment[];

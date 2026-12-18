@@ -9,7 +9,7 @@
 pkgname=luft
 pkgver=0.1.0
 pkgrel=1
-pkgdesc='Review your finished chess games and train on your own computer'
+pkgdesc='Play chess and review your games with a local engine'
 arch=('x86_64')
 url='https://github.com/MrGilfy/luft'
 license=('GPL-3.0-or-later')

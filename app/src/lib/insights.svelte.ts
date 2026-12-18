@@ -2,28 +2,58 @@
 // the way from a number to its games. Sample-size rules: under 5
 // games only the counts, 5 to 9 faded and marked "few games", from 10 normal with the 95 % range.
 
+import { loadPool, savePool } from "./ratingPool";
 import { app } from "./app.svelte";
 import { games } from "./games.svelte";
-import { ipc, type GameFilter, type InsightsPayload, type Side, type Source, type TimeClass } from "./ipc";
+import { timeClassesOf, type TimeGroup } from "./games.svelte";
+import { ipc, type GameFilter, type InsightsPayload, type Side, type Source } from "./ipc";
+import { migratePeriod, periodRange, type Period } from "./period";
 
 export type Tab = "overview" | "accuracy" | "results" | "openings" | "time" | "motifs";
 export const TABS: Tab[] = ["overview", "accuracy", "results", "openings", "time", "motifs"];
 
-export type Period = "3m" | "12m" | "all";
+export type { Period };
 
 export interface InsightFilters {
-  source: Source | "all";
-  time: TimeClass | "all";
-  color: Side | "both";
+  /** Empty lists mean All. */
+  sources: Source[];
+  times: TimeGroup[];
+  colors: Side[];
   period: Period;
-  /** Games against computers are left out unless this is on. */
-  computers: boolean;
+  /** Custom range, `YYYY-MM-DD` (local). */
+  from: string;
+  to: string;
+  /** All games, only against people (the default) or only against computers. */
+  opponents: Opponents;
 }
 
-const DEFAULTS: InsightFilters = { source: "all", time: "all", color: "both", period: "all", computers: false };
+export type Opponents = "all" | "people" | "computers";
+
+const DEFAULTS: InsightFilters = { sources: [], times: [], colors: [], period: "all", from: "", to: "", opponents: "people" };
 const FILTER_KEY = "luft.insights.filters";
 const TAB_KEY = "luft.insights.tab";
-const DAY = 86_400_000;
+
+/** Filters as stored: lists now; one value each before (source "all", time "all", color
+ *  "both", period "3m"/"12m"/"all", computers on or off), taken over. */
+export function readFilters(saved: Record<string, unknown> | null): InsightFilters {
+  if (!saved) return structuredClone(DEFAULTS);
+  const list = <T>(key: string, old: string, none: string): T[] => {
+    if (Array.isArray(saved[key])) return saved[key] as T[];
+    const v = saved[old];
+    return typeof v === "string" && v !== none ? [v as T] : [];
+  };
+  const times = list<string>("times", "time", "all").map((t) => (t === "ultrabullet" ? "bullet" : t)) as TimeGroup[];
+  return {
+    sources: list<Source>("sources", "source", "all"),
+    times: [...new Set(times)],
+    colors: list<Side>("colors", "color", "both"),
+    period: migratePeriod(saved.period),
+    from: typeof saved.from === "string" ? saved.from : "",
+    to: typeof saved.to === "string" ? saved.to : "",
+    // Before: `computers` on kept games against computers in.
+    opponents: ["all", "people", "computers"].includes(saved.opponents as string) ? (saved.opponents as Opponents) : saved.computers === true ? "all" : "people",
+  };
+}
 
 export type Sample = "counts" | "few" | "ok";
 
@@ -33,16 +63,17 @@ export function sample(n: number): Sample {
 }
 
 export function toFilter(f: InsightFilters, now = Date.now()): GameFilter {
+  const { from, to } = periodRange(f.period, f.from, f.to, now);
   return {
-    sources: f.source === "all" ? [] : [f.source],
-    time_classes: f.time === "all" ? [] : [f.time],
+    sources: f.sources,
+    time_classes: timeClassesOf(f.times),
     outcomes: [],
-    colors: f.color === "both" ? [] : [f.color],
+    colors: f.colors,
     rated: [],
-    from: f.period === "3m" ? now - 91 * DAY : f.period === "12m" ? now - 365 * DAY : null,
-    to: null,
+    from,
+    to,
     query: null,
-    computers: f.computers ? null : false,
+    computers: f.opponents === "all" ? null : f.opponents === "computers",
   };
 }
 
@@ -54,6 +85,16 @@ function load<T>(key: string, fallback: T): T {
     // Storage unavailable or broken: the defaults.
   }
   return structuredClone(fallback);
+}
+
+function loadRaw(key: string): Record<string, unknown> | null {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw) return JSON.parse(raw) as Record<string, unknown>;
+  } catch {
+    // Storage unavailable or broken: the defaults.
+  }
+  return null;
 }
 
 function save(key: string, value: unknown) {
@@ -75,7 +116,7 @@ function startTab(): Tab {
 }
 
 class InsightsStore {
-  filters = $state<InsightFilters>(load(FILTER_KEY, DEFAULTS));
+  filters = $state<InsightFilters>(readFilters(loadRaw(FILTER_KEY)));
   tab = $state<Tab>(startTab());
   data = $state<InsightsPayload | null>(null);
   loading = $state(false);
@@ -146,6 +187,12 @@ class InsightsStore {
 
   /** The Accuracy chart's view and the Time tab's time control (base+increment), per session. */
   accuracyView = $state<"game" | "opening" | "middlegame" | "endgame">("game");
+  /** The rating tile's pool picked (remembered across restarts) (`source|time_class`); null: the one played most lately. */
+  ratingPool = $state<string | null>(loadPool("luft.insights.ratingPool"));
+  setRatingPool(pool: string) {
+    this.ratingPool = pool;
+    savePool("luft.insights.ratingPool", pool);
+  }
   control = $state<string | null>(null);
 
   /** Opens the games behind a number in the game list. */

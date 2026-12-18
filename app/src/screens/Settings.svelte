@@ -2,6 +2,8 @@
   // Settings by category (review before the release, 2026-12-09): the categories on the left,
   // the chosen one on the right, like GNOME Settings; the choice is remembered. The search above
   // the list finds a single setting and jumps to it.
+  import CoachChoice from "../components/CoachChoice.svelte";
+  import Choice from "../components/Choice.svelte";
   import { Search } from "@lucide/svelte";
   import { onMount, tick } from "svelte";
   import AccountField from "../components/AccountField.svelte";
@@ -9,9 +11,11 @@
   import EngineStatus from "../components/EngineStatus.svelte";
   import FilePath from "../components/FilePath.svelte";
   import LichessDb from "../components/LichessDb.svelte";
+  import ExplorerData from "../components/ExplorerData.svelte";
+  import { BANDS } from "../lib/explorer";
   import { engine } from "../lib/engine.svelte";
   import { fmt, m } from "../lib/i18n";
-  import { ipc, type AppInfo, type StartScreen, type Theme, type Voice } from "../lib/ipc";
+  import { ipc, type AppInfo, type StartScreen, type Theme } from "../lib/ipc";
   import { settings } from "../lib/settings.svelte";
   import { SOUNDS, sounds } from "../lib/sound";
   import { app, SETTINGS_SECTIONS, type SettingsSection } from "../lib/app.svelte";
@@ -63,10 +67,6 @@
     { value: "light", label: m.settings.themeLight },
     { value: "dark", label: m.settings.themeDark },
   ];
-  const voices: { value: Voice; label: string }[] = [
-    { value: "standard", label: m.coaches.standard },
-    { value: "burl", label: m.coaches.burl.name },
-  ];
   const ui = $derived(settings.value.ui);
   const sound = $derived(settings.value.sound);
 
@@ -102,10 +102,13 @@
     entry("analysis", "puzzle-nodes-label", m.analysisSettings.puzzleCheck, m.analysisSettings.puzzleCheckHint),
     entry("analysis", "processes", m.engine.processes, m.engine.processesHint),
     entry("analysis", "limits", m.analysisSettings.limits, m.analysisSettings.limitsHint),
-    entry("review", "voice-label", m.coaches.voice, m.coaches.voiceHint, m.coaches.burl.name),
+    entry("review", "voice-label", m.coaches.coach, m.coaches.coachHint, `${m.coaches.burl.name} ${m.coaches.mila.name} ${m.coaches.none.name}`),
     entry("puzzles", "repeat-own", m.puzzleSettings.repeatOwn, m.puzzleSettings.repeatOwnHint),
     entry("puzzles", "lichess-puzzles", m.lichessDb.title, m.lichessDb.intro),
     entry("openings", "play-on", m.openingSettings.playOn, m.openingSettings.playOnHint),
+    entry("openings", "explorer-data", m.explorer.data, m.explorer.intro),
+    entry("openings", "explorer-band", m.explorer.band, m.explorer.bandHint, ...Object.values(m.explorer.bands)),
+    entry("openings", "explorer-speed", m.explorer.speed, m.explorer.speedHint, m.explorer.speeds.blitz, m.explorer.speeds.rapid),
     entry("endgames", "endgame-tables", m.endgameTables.title, m.endgameTables.intro, "Syzygy"),
     entry("endgames", "lichess-tablebase", m.endgameTables.api, m.endgameTables.apiHint),
     entry("appearance", "theme-label", m.settings.theme, m.settings.themeSystem, m.settings.themeLight, m.settings.themeDark),
@@ -136,7 +139,7 @@
     const target = document.getElementById(e.id);
     if (!target) return;
     target.scrollIntoView({ block: "center" });
-    const row = target.closest<HTMLElement>(".row, .names, .coach-card, [id]") ?? target;
+    const row = target.closest<HTMLElement>(".row, .names, .coach-choice, [id]") ?? target;
     row.classList.add("st-flash");
     clearTimeout(flashTimer);
     flashTimer = window.setTimeout(() => row.classList.remove("st-flash"), 1400);
@@ -255,44 +258,24 @@
         </div>
       </div>
 
-      <div class="row">
-        <span id="hash-label">{m.engine.hash}</span>
-        <div class="seg sm" role="group" aria-labelledby="hash-label">
-          {#each hashChoices as mb (mb)}
-            <button
-              class="num"
-              aria-pressed={settings.value.engine.hash_mb === mb}
-              onclick={() => settings.update((s) => (s.engine.hash_mb = mb))}
-            >{fmt(m.engine.hashValue, { mb })}</button>
-          {/each}
-        </div>
+      <div class="row choice-row">
+        <span>{m.engine.hash}</span>
+        <Choice label={m.engine.hash} options={hashChoices.map((mb) => ({ value: String(mb), label: mb >= 1024 ? fmt(m.engine.hashValueGb, { gb: mb / 1024 }) : fmt(m.engine.hashValue, { mb }) }))} value={String(settings.value.engine.hash_mb)} onchange={(v) => settings.update((s) => (s.engine.hash_mb = Number(v)))} />
       </div>
 
       {:else if section === "analysis"}
       <p class="intro">{m.analysisSettings.intro}</p>
-      <div class="row">
-        <span id="auto-label">{m.analysisSettings.auto}<span class="sub">{m.analysisSettings.autoNotes[settings.value.analysis.auto]} {m.analysisSettings.autoHint}</span></span>
-        <div class="seg sm" role="group" aria-labelledby="auto-label">
-          {#each autos as a (a)}
-            <button aria-pressed={settings.value.analysis.auto === a} onclick={() => settings.update((s) => (s.analysis.auto = a))}>{m.analysisSettings.autos[a]}</button>
-          {/each}
-        </div>
+      <div class="row choice-row">
+        <span>{m.analysisSettings.auto}<span class="sub">{m.analysisSettings.autoNotes[settings.value.analysis.auto]} {m.analysisSettings.autoHint}</span></span>
+        <Choice label={m.analysisSettings.auto} options={autos.map((a) => ({ value: a, label: m.analysisSettings.autos[a] }))} value={settings.value.analysis.auto} onchange={(a) => settings.update((s) => (s.analysis.auto = a))} />
       </div>
-      <div class="row">
-        <span id="depth-label">{m.analysisSettings.depth}<span class="sub">{m.analysisSettings.depthHint}</span></span>
-        <div class="seg sm" role="group" aria-labelledby="depth-label">
-          {#each depths as d (d)}
-            <button aria-pressed={settings.value.analysis.depth === d} onclick={() => settings.update((s) => (s.analysis.depth = d))}>{m.analysisSettings.depths[d]}</button>
-          {/each}
-        </div>
+      <div class="row choice-row">
+        <span>{m.analysisSettings.depth}<span class="sub">{m.analysisSettings.depthHint}</span></span>
+        <Choice label={m.analysisSettings.depth} options={depths.map((d) => ({ value: d, label: m.analysisSettings.depths[d] }))} value={settings.value.analysis.depth} onchange={(d) => settings.update((s) => (s.analysis.depth = d))} />
       </div>
-      <div class="row">
-        <span id="puzzle-nodes-label">{m.analysisSettings.puzzleCheck}<span class="sub">{m.analysisSettings.puzzleCheckHint}</span></span>
-        <div class="seg sm" role="group" aria-labelledby="puzzle-nodes-label">
-          {#each puzzleNodes as n (n)}
-            <button aria-pressed={settings.value.analysis.puzzle_nodes === n} onclick={() => settings.update((s) => (s.analysis.puzzle_nodes = n))}>{fmt(m.analysisSettings.nodesValue, { n: n / 1_000_000 })}</button>
-          {/each}
-        </div>
+      <div class="row choice-row">
+        <span>{m.analysisSettings.puzzleCheck}<span class="sub">{m.analysisSettings.puzzleCheckHint}</span></span>
+        <Choice label={m.analysisSettings.puzzleCheck} options={puzzleNodes.map((n) => ({ value: String(n), label: fmt(m.analysisSettings.nodesValue, { n: n / 1_000_000 }) }))} value={String(settings.value.analysis.puzzle_nodes)} onchange={(v) => settings.update((s) => (s.analysis.puzzle_nodes = Number(v) as (typeof puzzleNodes)[number]))} />
       </div>
       <div class="row">
         <label for="processes">
@@ -335,22 +318,10 @@
       </div>
 
       {:else if section === "review"}
-      <div class="row">
-        <span id="voice-label">{m.coaches.voice}<span class="sub">{m.coaches.voiceHint}</span></span>
-        <div class="seg sm" role="group" aria-labelledby="voice-label">
-          {#each voices as v (v.value)}
-            <button aria-pressed={settings.value.review.voice === v.value} onclick={() => settings.update((s) => (s.review.voice = v.value))}>{v.label}</button>
-          {/each}
-        </div>
+      <div class="row coach-row">
+        <span id="voice-label">{m.coaches.coach}<span class="sub">{m.coaches.coachHint}</span></span>
       </div>
-      <div class="coach-card">
-        <span class="coach-portrait"><img src="{import.meta.env.BASE_URL}coaches/burl.svg" alt={m.coaches.burl.portrait} draggable="false" /></span>
-        <div>
-          <h3 class="coach-card-name">{m.coaches.burl.name}</h3>
-          <p class="coach-card-desc">{m.coaches.burl.description}</p>
-          <p class="coach-card-sample">“{m.coaches.burl.sample}”</p>
-        </div>
-      </div>
+      <CoachChoice labelledby="voice-label" />
 
       {:else if section === "puzzles"}
       <div class="row">
@@ -384,6 +355,18 @@
         />
       </div>
 
+      <h3 class="label st-sub" id="explorer-data">{m.explorer.data}</h3>
+      <p class="intro">{m.explorer.intro}</p>
+      <ExplorerData />
+      <div class="row choice-row">
+        <span>{m.explorer.band}<span class="sub">{m.explorer.bandHint}</span></span>
+        <Choice label={m.explorer.band} options={BANDS.map((b) => ({ value: b, label: m.explorer.bands[b] }))} value={settings.value.openings.explorer_band ?? undefined} onchange={(b) => settings.update((s) => (s.openings.explorer_band = b))} />
+      </div>
+      <div class="row choice-row">
+        <span>{m.explorer.speed}<span class="sub">{m.explorer.speedHint}</span></span>
+        <Choice label={m.explorer.speed} options={(["blitz", "rapid"] as const).map((sp) => ({ value: sp, label: m.explorer.speeds[sp] }))} value={settings.value.openings.explorer_speed ?? "rapid"} onchange={(sp) => settings.update((s) => (s.openings.explorer_speed = sp))} />
+      </div>
+
       {:else if section === "endgames"}
       <p class="intro">{m.endgameTables.intro}</p>
       <EndgameTables />
@@ -402,22 +385,14 @@
 
       {:else if section === "appearance"}
 
-      <div class="row">
-        <span id="theme-label">{m.settings.theme}</span>
-        <div class="seg" role="group" aria-labelledby="theme-label">
-          {#each themes as t (t.value)}
-            <button aria-pressed={ui.theme === t.value} onclick={() => settings.setTheme(t.value)}>{t.label}</button>
-          {/each}
-        </div>
+      <div class="row choice-row">
+        <span>{m.settings.theme}</span>
+        <Choice label={m.settings.theme} options={themes} value={ui.theme} onchange={(t) => settings.setTheme(t)} />
       </div>
 
-      <div class="row">
-        <span id="start-label">{m.settings.start}<span class="sub">{m.settings.startHint}</span></span>
-        <div class="seg" role="group" aria-labelledby="start-label">
-          {#each starts as t (t.value)}
-            <button aria-pressed={ui.start === t.value} onclick={() => settings.update((s) => (s.ui.start = t.value))}>{t.label}</button>
-          {/each}
-        </div>
+      <div class="row choice-row">
+        <span>{m.settings.start}<span class="sub">{m.settings.startHint}</span></span>
+        <Choice label={m.settings.start} options={starts} value={ui.start} onchange={(t) => settings.update((s) => (s.ui.start = t))} />
       </div>
 
       <div class="row">
@@ -672,13 +647,26 @@
     padding: var(--space-2) 0;
     border-bottom: 1px solid var(--line);
   }
-  .row > :global(.seg) {
-    flex-wrap: wrap;
-    max-width: 100%;
+  /* A choice as in the other choice rows (owner, 2026-12-18): the label (and its hint) in a column
+     on the left, the options over the rest of the width, label and option text on one baseline. */
+  .row.choice-row {
+    display: grid;
+    grid-template-columns: minmax(9rem, 15rem) minmax(0, 1fr);
+    align-items: baseline;
+    column-gap: var(--space-6);
   }
-  /* A label with a long hint wraps beside its control instead of pushing it below. */
-  .row.long > label {
-    flex: 1 1 18rem;
+  /* An on/off row (owner, 2026-12-18): the label and its hint on the left, the box on the right
+     on the height of the title's line (1lh: the row's line height), never below a long hint. */
+  .row:has(> input[type="checkbox"]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    column-gap: var(--space-6);
+  }
+  .row:has(> input[type="checkbox"]) > input {
+    font: inherit;
+    line-height: inherit;
+    margin-top: calc((1lh - 18px) / 2);
   }
   .range {
     display: flex;
@@ -754,28 +742,5 @@
   .later {
     color: var(--muted);
     margin-top: var(--space-6);
-  }
-  .coach-card {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: var(--space-5);
-    align-items: start;
-    padding: var(--space-5) 0 var(--space-2);
-  }
-  .coach-card-name {
-    font: var(--weight-semibold) var(--text-xl) / 1.2 var(--font-display);
-  }
-  .coach-card-desc {
-    margin-top: var(--space-2);
-    color: var(--muted);
-    font-size: var(--text-md);
-    max-width: 56ch;
-  }
-  /* His sample sentence as he says it in the review (design system: Coach, --coach-words). */
-  .coach-card-sample {
-    margin-top: var(--space-3);
-    color: var(--text);
-    font: var(--coach-words);
-    max-width: 56ch;
   }
 </style>

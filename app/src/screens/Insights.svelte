@@ -1,6 +1,6 @@
 <script lang="ts">
-  // Insights: one report over the user's finished games. A filter row scopes the whole
-  // page; the coverage line says how many games are analyzed and offers to analyze the rest;
+  // Insights: one report over the user's finished games. The filters (choice rows, one below the
+  // other, the period last) scope the whole page; the coverage line says how many games are analyzed and offers to analyze the rest;
   // the tabs hold the details. Every number opens the games behind it.
   import { onMount } from "svelte";
   import Accuracy from "../components/insights/Accuracy.svelte";
@@ -15,8 +15,11 @@
   import EngineMissing from "../components/EngineMissing.svelte";
   import { about } from "../lib/format";
   import { fmt, m } from "../lib/i18n";
-  import { TABS, insights, type Period, type Tab } from "../lib/insights.svelte";
-  import type { Side, Source, TimeClass } from "../lib/ipc";
+  import Choice, { type Option } from "../components/Choice.svelte";
+  import { timeGroupsOf } from "../lib/games.svelte";
+  import { TABS, insights, type Opponents, type Tab } from "../lib/insights.svelte";
+  import type { Side } from "../lib/ipc";
+  import { PERIODS } from "../lib/period";
 
   onMount(() => insights.start());
 
@@ -31,8 +34,21 @@
   /** While the background analysis runs, the time left from its measured speed. */
   const running = $derived(analysis.status.state === "running" && !analysis.status.held && analysis.status.queued > 0);
 
-  const periods: Period[] = ["3m", "12m", "all"];
-  const sides: Side[] = ["white", "black"];
+  type Row = { key: "sources" | "times" | "colors" | "opponents"; label: string; title?: string; options: Option<string>[] };
+  /** The filter rows, one below the other: only what there are games for, and a row with a
+   *  single choice is left out (as in Review). */
+  const rows = $derived.by((): Row[] => {
+    if (!options) return [];
+    return [
+      { key: "sources" as const, label: m.insights.platform, options: options.sources.map((s) => ({ value: s, label: m.games.sources[s] })) },
+      { key: "times" as const, label: m.insights.timeControl, options: timeGroupsOf(options.time_classes).map((t) => ({ value: t, label: m.games.timeClasses[t] })) },
+      { key: "colors" as const, label: m.insights.color, options: (["white", "black"] as Side[]).map((s) => ({ value: s, label: m.games.sides[s] })) },
+      ...(options.computers
+        ? [{ key: "opponents" as const, label: m.insights.opponents, title: m.insights.computersTitle, options: [{ value: "all", label: m.choice.all }, { value: "people", label: m.insights.people }, { value: "computers", label: m.insights.computers }] }]
+        : []),
+    ].filter((r) => r.options.length > 1);
+  });
+  const periodOptions = PERIODS.map((p) => ({ value: p, label: m.choice.periods[p] }));
 
   function onTabKey(e: KeyboardEvent) {
     if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
@@ -48,39 +64,33 @@
     <header class="ins-head">
       <h1>{m.insights.title}</h1>
       {#if options}
-        <div class="ins-filters" role="group" aria-label={m.insights.filtersLabel}>
-          {#if options.sources.length > 1}
-            <div class="seg sm" role="group" aria-label={m.insights.platform}>
-              <button aria-pressed={f.source === "all"} onclick={() => insights.setFilters((x) => (x.source = "all"))}>{m.insights.allPlatforms}</button>
-              {#each options.sources as s (s)}
-                <button aria-pressed={f.source === s} onclick={() => insights.setFilters((x) => (x.source = s as Source))}>{m.games.sources[s]}</button>
-              {/each}
+        <div class="crows ins-filters" role="group" aria-label={m.insights.filtersLabel}>
+          {#each rows as row (row.key)}
+            <div class="crow">
+              <span class="lab">{row.label}</span>
+              <div class="ctl" title={row.title}>
+                {#if row.key === "opponents"}
+                  <Choice label={row.label} options={row.options} value={f.opponents} onchange={(v) => insights.setFilters((x) => (x.opponents = v as Opponents))} />
+                {:else}
+                  {@const key = row.key}
+                  <Choice multi label={row.label} options={row.options} values={f[key] as string[]} onchangeall={(v) => insights.setFilters((x) => ((x[key] as string[]) = v))} />
+                {/if}
+              </div>
             </div>
-          {/if}
-          {#if options.time_classes.length > 1}
-            <div class="seg sm" role="group" aria-label={m.insights.timeControl}>
-              <button aria-pressed={f.time === "all"} onclick={() => insights.setFilters((x) => (x.time = "all"))}>{m.insights.allTimes}</button>
-              {#each options.time_classes as c (c)}
-                <button aria-pressed={f.time === c} onclick={() => insights.setFilters((x) => (x.time = c as TimeClass))}>{m.games.timeClasses[c]}</button>
-              {/each}
+          {/each}
+          <div class="crow">
+            <span class="lab">{m.choice.period}</span>
+            <div class="ctl"><Choice label={m.choice.period} options={periodOptions} value={f.period} onchange={(v) => insights.setFilters((x) => (x.period = v))} /></div>
+          </div>
+          {#if f.period === "custom"}
+            <div class="crow">
+              <span class="lab"></span>
+              <div class="ctl dates">
+                <input class="field" type="date" aria-label={m.choice.from} value={f.from} onchange={(e) => insights.setFilters((x) => (x.from = e.currentTarget.value))} />
+                <span>{m.choice.dateTo}</span>
+                <input class="field" type="date" aria-label={m.choice.to} value={f.to} onchange={(e) => insights.setFilters((x) => (x.to = e.currentTarget.value))} />
+              </div>
             </div>
-          {/if}
-          <div class="seg sm" role="group" aria-label={m.insights.color}>
-            <button aria-pressed={f.color === "both"} onclick={() => insights.setFilters((x) => (x.color = "both"))}>{m.insights.bothColors}</button>
-            {#each sides as s (s)}
-              <button aria-pressed={f.color === s} onclick={() => insights.setFilters((x) => (x.color = s))}>{m.games.sides[s]}</button>
-            {/each}
-          </div>
-          <div class="seg sm" role="group" aria-label={m.insights.period}>
-            {#each periods as p (p)}
-              <button aria-pressed={f.period === p} onclick={() => insights.setFilters((x) => (x.period = p))}>{m.insights.periods[p]}</button>
-            {/each}
-          </div>
-          {#if options.computers}
-            <label class="ins-check" title={m.insights.computersTitle}>
-              <input type="checkbox" checked={f.computers} onchange={(e) => insights.setFilters((x) => (x.computers = e.currentTarget.checked))} />
-              {m.insights.computers}
-            </label>
           {/if}
         </div>
       {/if}

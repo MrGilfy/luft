@@ -30,10 +30,21 @@ button { font: inherit; color: inherit; cursor: pointer; }
 h1, h2, h3, p { margin: 0; }
 :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+/* Chess notation is never set in capitals ("3.Bc4", not "3.BC4"), also inside an uppercase label
+   (owner, 2026-12-18): every move in the interface sits in a `.san`. */
+.san { text-transform: none; letter-spacing: normal; }
 
 /* ---------- App shell ---------- */
 .app { display: grid; grid-template-columns: var(--nav-width) minmax(0, 1fr); height: 100vh; }
 .app > main { min-width: 0; height: 100vh; overflow: hidden; }
+/* Play with the sidebar hidden or in full screen: the main area alone (two classes, so it also
+   wins over the icon rail's column below). */
+.app.bare { grid-template-columns: minmax(0, 1fr); }
+/* Play: the sidebar and the play bar are one frame around the page (owner, 2026-12-18): no line
+   between them; one line stays where the frame meets the page, under the bar and beside the page
+   (drawn outside the page's area, which the native page covers). */
+.app.playing .nav { border-right-color: transparent; }
+.app.playing:not(.bare) .embed { box-shadow: -1px 0 0 var(--line); }
 
 /* ---------- Navigation ---------- */
 .nav {
@@ -200,17 +211,6 @@ input[type="checkbox"]:checked:hover:not(:disabled), input[type="radio"]:checked
 input[type="checkbox"]:disabled, input[type="radio"]:disabled { opacity: 0.45; cursor: default; }
 input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
-/* ---------- Segmented control and pill tabs ---------- */
-.seg { display: inline-flex; flex: none; padding: var(--space-1); gap: var(--space-1); background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-lg); }
-.seg button { white-space: nowrap;
-  height: var(--control-md); padding: 0 20px; border: 0; border-radius: 7px;
-  background: transparent; color: var(--muted); font-weight: var(--weight-bold); font-size: var(--text-base);
-}
-.seg button[aria-pressed="true"] { background: var(--raised); color: var(--text); box-shadow: 0 0 0 1px var(--line); }
-.seg button:disabled { color: var(--faint); cursor: default; }
-.seg.sm button { height: 28px; padding: 0 10px; font-size: var(--text-sm); }
-/* In a side panel a segmented control wraps rather than run past the edge (large text in a narrow window). */
-.panel .seg { flex-wrap: wrap; max-width: 100%; }
 
 .pills { display: flex; gap: 6px; flex-wrap: wrap; }
 .pill {
@@ -388,9 +388,18 @@ input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible { outlin
 
 /* ---------- Play ---------- */
 .play { height: 100%; display: flex; flex-direction: column; }
-.play-bar { display: flex; align-items: center; gap: 14px; padding: 14px 22px; border-bottom: 1px solid var(--line); background: var(--surface); }
+/* One height and one look for everything in the bar (owner, 2026-12-18): the platform choice
+   and the icon buttons are --control-sm high, without frames; the chosen platform and a button
+   that is on (sidebar hidden, full screen) on the accent's soft surface, hover on the raised one. */
+.play-bar { display: flex; align-items: center; gap: var(--space-2); padding: 10px 22px; border-bottom: 1px solid var(--line); background: var(--surface); }
+.play-bar .opts { margin-right: var(--space-3); }
+.play-bar .opts button { height: var(--control-sm); }
+.play-bar .play-btn { color: var(--muted); }
+.play-bar .play-btn:hover { color: var(--text); background: var(--raised); border-color: transparent; }
+.play-bar .play-btn[aria-pressed="true"] { background: var(--accent-soft); color: var(--text); }
 .play-bar .hint { margin-left: auto; color: var(--faint); font-size: var(--text-sm); }
 .play-bar .hint .link-btn { font-size: var(--text-sm); margin-left: var(--space-1); }
+/* Before the play bar's own buttons (sidebar, full screen) at its right end. */
 .embed {
   flex: 1; position: relative; display: grid; place-items: center; text-align: center;
   background: repeating-linear-gradient(135deg, var(--embed-stripe) 0 14px, transparent 14px 28px), var(--embed-bg);
@@ -430,8 +439,6 @@ input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible { outlin
 .filter-row { display: flex; align-items: center; gap: var(--space-3); flex-basis: 100%; }
 .filter { display: inline-flex; align-items: center; gap: var(--space-2); }
 .filter > .label { min-width: 0; }
-/* In filters every option is a toggle: none pressed means "no filter". */
-.filters .seg.sm button:hover { color: var(--text); }
 
 .search { position: relative; flex: 1; max-width: 420px; }
 .search svg { position: absolute; left: 11px; top: 50%; translate: 0 -50%; width: 17px; height: 17px; color: var(--faint); pointer-events: none; }
@@ -633,39 +640,102 @@ input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible { outlin
 .chip-x span { color: var(--faint); font-size: var(--text-md); line-height: 1; padding: 0 2px; }
 .chip-x:hover span { color: var(--text); }
 
+/* Filter popover (Review): under its button, but always inside the window: it moves left as far
+   as it must (left set by the screen), is never wider than the window and scrolls inside when the
+   window is low, so Done stays in view. */
 .popover {
-  position: absolute; z-index: 6; top: calc(100% - var(--space-2)); width: 520px;
+  position: absolute; z-index: 6; top: calc(100% - var(--space-2)); width: 480px; max-width: calc(100vw - var(--nav-width-collapsed) - 2 * var(--space-4));
+  max-height: var(--pop-max, 70vh); overflow-y: auto;
   background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-md);
-  padding: var(--space-4) var(--space-5) 0;
+  padding: var(--space-3) var(--space-5) 0; box-shadow: 0 12px 32px rgb(0 0 0 / 0.22);
 }
-.popover .pop-row { display: grid; grid-template-columns: 76px 1fr; align-items: center; gap: var(--space-3); padding: 6px 0; }
-.popover .pop-foot { display: flex; justify-content: space-between; align-items: center; margin: var(--space-3) calc(-1 * var(--space-5)) 0; padding: var(--space-3) var(--space-5); border-top: 1px solid var(--line); }
+.popover .pop-foot { position: sticky; bottom: 0; background: var(--surface); display: flex; justify-content: space-between; align-items: center; margin: var(--space-3) calc(-1 * var(--space-5)) 0; padding: var(--space-3) var(--space-5); border-top: 1px solid var(--line); }
+
+/* Choice rows (component "Choice"): a label column and one choice per row. Each row is a subgrid
+   of the whole, so the labels form one column, every control starts at the same edge, a row's
+   hairline runs through and label and option text sit on one baseline. The options of a row
+   share its width equally; no frames, only the chosen one has a surface (the accent's soft
+   one). A filter starts with All. Style chosen by the owner, 2026-12-18. */
+.crows { display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: var(--space-3); }
+.crow { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--line); }
+/* The label muted and set apart from the options (owner, 2026-12-18). */
+.crow > .lab { color: var(--muted); font-size: var(--text-sm); font-weight: var(--weight-semibold); white-space: nowrap; }
+.crow > .ctl { min-width: 0; }
+.crows .select { width: 100%; height: 32px; }
+.crows .dates { display: flex; align-items: center; gap: var(--space-2); color: var(--faint); }
+.crows .dates .field { height: 32px; flex: 1; min-width: 0; font-size: var(--text-sm); }
+.opts { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; min-width: 0; }
+.opts button {
+  height: 30px; min-width: 0; padding: 0 1px; border: 0; background: none; border-radius: var(--radius-sm);
+  color: var(--muted); font: var(--weight-semibold) var(--text-sm) / 1 var(--font-ui);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
+}
+.opts button:hover:not(:disabled) { color: var(--text); }
+.opts button[aria-checked="true"], .opts button[aria-pressed="true"] { background: var(--accent-soft); color: var(--text); }
+.opts button[aria-checked="true"] { cursor: default; }
+.opts button:disabled { color: var(--faint); opacity: 0.6; cursor: default; }
+.opts button:focus-visible { outline: 2px solid var(--accent-text); outline-offset: -2px; }
+.opts button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+/* Outside a row: as wide as it needs, the options as wide as the longest. */
+.opts.inline { display: inline-grid; grid-auto-columns: 1fr; width: max-content; max-width: 100%; }
+.opts.inline button { padding: 0 var(--space-3); }
+
+/* The filters' summary beside Review's Filters button: what is set, as a short muted sentence. */
+.say { flex: 1; min-width: 0; color: var(--muted); font-size: var(--text-sm); line-height: 1.45; }
+/* The Puzzles panel's title row: Puzzles | Endgames, at its right the settings button (Filters'
+   look, the mode as its label, the count of filters set); as high as the button in Endgames too,
+   so switching does not move the panel. */
+.pz-title { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--control-md); }
+.pz-set-btn { flex: none; max-width: 50%; }
 
 /* Result square (Insights and the game list): muted green / grey / red with the
    letter W / ½ / L, which carries the meaning on its own (the grey is low contrast on purpose).
    As a button it opens the game. The older shape marker `.result` stays for the mockups. */
+/* The letter optically centred: on its cap height, not its font box (owner, 2026-12-18). Its span
+   is trimmed to cap height and baseline, and its baseline stands a whole number of pixels above
+   the square's foot, so square and letter snap to pixels alike in every row (centred in the font
+   box, it was a pixel high in some rows in WebKit). */
 .res-sq {
-  width: 30px; height: 30px; border: 0; padding: 0; border-radius: var(--radius-xs); flex: none;
-  display: inline-grid; place-items: center; font: var(--weight-heavy) var(--text-sm) / 1 var(--font-ui);
+  --sq: 30px;
+  width: var(--sq); height: var(--sq); border: 0; padding: 0 0 round(nearest, calc((var(--sq) - 1cap) / 2), 1px); border-radius: var(--radius-xs); flex: none;
+  display: inline-flex; flex-direction: column; justify-content: flex-end; align-items: center;
+  font: var(--weight-heavy) var(--text-sm) / 1 var(--font-ui);
 }
+.res-sq > span { display: block; text-box: trim-both cap alphabetic; }
+/* Engines without text-box (only Firefox, not an app engine): centred in the font box. */
+@supports not (text-box: trim-both cap alphabetic) { .res-sq { justify-content: center; padding-bottom: 0; } }
 .res-sq.win { background: var(--chart-won); color: var(--chart-won-ink); }
 .res-sq.draw { background: var(--chart-drawn); color: var(--chart-drawn-ink); }
 .res-sq.loss { background: var(--chart-lost); color: var(--chart-lost-ink); }
 .res-sq.none { box-shadow: inset 0 0 0 1.5px var(--line-strong); color: var(--faint); }
+/* No result: a short bar in the exact middle (a dash glyph has no cap height to centre on). */
+.res-sq.none { justify-content: center; padding-bottom: 0; }
+.res-sq.none > .dash { width: 8px; height: 2px; border-radius: 1px; background: currentColor; text-box: none; }
 button.res-sq { cursor: pointer; }
 button.res-sq:hover, button.res-sq:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; position: relative; z-index: 1; }
 
-/* Side square: which color the user played. A solid white or black square on a dark board
-   square (--sq-dark, content color, the same in both modes), so neither reads as an empty frame
-   against the page: a color next to the page's own background always looks hollow. */
-/* The dark square is a border, so the fill sits in the middle at any text size (a 16 px square
-   with an 11 px fill left 2.5 px a side, rounded to one side). */
-.side-sq { width: 1rem; height: 1rem; flex: none; display: inline-block; box-sizing: border-box; border: 0.1875rem solid var(--sq-dark); border-radius: 0.25rem; }
-.side-sq.white { background: var(--side-white); }
-.side-sq.black { background: var(--side-black); }
-/* Sizes: small beside small numbers (the review's phase accuracy), large in a prompt. */
-.side-sq.sm { width: 0.75rem; height: 0.75rem; border-width: 0.15rem; border-radius: 0.1875rem; }
-.side-sq.lg { width: 1.375rem; height: 1.375rem; border-width: 0.25rem; border-radius: 0.3125rem; }
+/* Side pawn: which color the user played. A small pawn (our own drawing), not a square, which
+   read as a checkbox (owner, 2026-12-18).
+   Placement: a letter of our own pawn font (two glyphs, `tools/pawn-font/build.py`), inside the
+   text's own element: set like the text, so its foot is that line's baseline in every engine,
+   pixel for pixel (as an inline SVG it was up to a pixel off in WebKit, which snaps text to
+   whole pixels but not images). `line-height: 0` and the font's small metrics keep it from
+   making a line taller; inline-block keeps a parent's underline off it. In a two-line entry it
+   sits in the first line.
+   Shape (owner, 2026-12-18): it always looks like its color, in the text's color: in light White
+   is the hollow pawn and Black the full one, in dark the other way round; both equally big. About
+   as high as the text with its descenders (md); sm and lg in proportion. */
+@font-face { font-family: "Luft Pawn"; src: url("fonts/luft-pawn.woff") format("woff"); font-display: block; }
+.side-pawn {
+  display: inline-block; line-height: 0; margin-right: 0.35em;
+  font: normal 400 1em / 0 "Luft Pawn"; letter-spacing: 0; text-transform: none; font-variant: normal;
+}
+.side-pawn::before { content: "\E000"; }
+.side-pawn.black::before { content: "\E001"; }
+[data-theme="dark"] .side-pawn.white::before { content: "\E001"; }
+[data-theme="dark"] .side-pawn.black::before { content: "\E000"; }
+.side-pawn.sm { font-size: 0.87em; margin-right: 0.35em; }
+.side-pawn.lg { font-size: 1.19em; }
 
 /* Form: the last results, newest on the right. */
 .form { display: flex; align-items: center; gap: var(--space-3); margin-top: 8px; }
@@ -675,6 +745,19 @@ button.res-sq:hover, button.res-sq:focus-visible { outline: 2px solid var(--acce
 .form-strip .result { width: 14px; height: 14px; font-size: 0; border-radius: 3px; }
 .form-strip .result.draw span { display: none; }
 .form .form-note { color: var(--muted); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+/* The rating pool switch (PoolSwitch.svelte): the chip with a chevron opens a menu of the pools,
+   each with its latest rating and its games; a plain chip when the filters leave one pool. */
+.pool { position: relative; display: inline-block; }
+.pool > .cat { cursor: pointer; gap: 4px; padding-right: 5px; border: 0; background: none; }
+.pool > .cat:hover, .pool > .cat[aria-expanded="true"] { background: var(--raised); }
+.pool > .cat svg { width: 14px; height: 14px; color: var(--muted); }
+.pool > .cat:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.pool .menu { left: 0; right: auto; min-width: 260px; }
+.pool .menu button { justify-content: space-between; gap: var(--space-4); }
+.pool .menu button[aria-checked="true"] { background: var(--accent-soft); color: var(--text); }
+.pool .menu button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.pool .menu .r { display: inline-flex; gap: var(--space-3); color: var(--muted); font-weight: var(--weight-medium); font-size: var(--text-sm); }
+.pool .menu .r b { color: var(--text-2); font-weight: var(--weight-bold); }
 .spark { display: block; }
 .spark .spark-line { fill: none; stroke: var(--text-2); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
 .spark .spark-dot.win { fill: var(--text); }
@@ -725,13 +808,16 @@ button.res-sq:hover, button.res-sq:focus-visible { outline: 2px solid var(--acce
 .feed-day .count { text-transform: none; letter-spacing: 0; font-weight: var(--weight-semibold); }
 .feed-row {
   display: grid; grid-template-columns: 30px minmax(0, 1fr) 5rem 4.25rem 3.5rem 150px 18px; align-items: center; gap: var(--space-4);
-  padding: 12px var(--space-3); margin: 0 calc(-1 * var(--space-3)); border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
-  border-radius: var(--radius-sm); cursor: pointer;
+  padding: 12px var(--space-3) 13px; margin: 0 calc(-1 * var(--space-3));
+  border-radius: var(--radius-sm); cursor: pointer; position: relative;
 }
+/* The line under a game is straight to its ends: drawn on its own, not as the bottom border of a
+   row with rounded corners (which bent it up at the corners). */
+.feed-row::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: color-mix(in srgb, var(--line) 60%, transparent); pointer-events: none; }
 .feed-row:hover { background: var(--raised); }
 .feed-row[aria-selected="true"] { background: var(--accent-soft); }
 .feed-row:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
-.feed-row .res-sq { width: 28px; height: 28px; }
+.feed-row .res-sq { --sq: 28px; }
 .feed-row .l1 { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .feed-row .l1 .opp { font-weight: var(--weight-bold); font-size: var(--text-lg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .feed-row .l1 .rt { margin: 0; }
@@ -820,12 +906,16 @@ button.res-sq:hover, button.res-sq:focus-visible { outline: 2px solid var(--acce
 
 /* ---------- Summary: one comparison table (accuracy, every class), key moments ---------- */
 .compare { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.compare col.c-side { width: 116px; }
+.compare col.c-side { width: 132px; }
 .compare th, .compare td { padding: 0; }
 .compare thead th { text-align: right; padding: var(--space-2) 0 0; vertical-align: bottom; font-weight: inherit; }
-.compare .who { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: var(--text-md); font-weight: var(--weight-semibold); max-width: 112px; }
-.compare .who span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.compare .who .you { color: var(--text); }
+/* Each side's pawn and name over its numbers (owner, 2026-12-18): the pawn close to its own name
+   (the pawn's own small margin), the columns well apart; a long name shortened with "…", in
+   full on hover. table-layout fixed so a name never widens its column. */
+.compare { table-layout: fixed; }
+.compare thead th + th { padding-left: var(--space-5); }
+.compare .who { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--text-md); font-weight: var(--weight-semibold); }
+.compare .who.you { color: var(--text); }
 .compare tr.acc td { padding: 0 0 var(--space-2); text-align: right; border-bottom: 1px solid var(--line); }
 .compare tr.acc td:first-child { text-align: left; color: var(--muted); font-size: var(--text-md); font-weight: var(--weight-semibold); vertical-align: bottom; padding-bottom: calc(var(--space-2) + 6px); }
 .acc-big { font: var(--weight-bold) 2.4rem / 1.05 var(--font-num); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
@@ -875,7 +965,6 @@ button.res-sq:hover, button.res-sq:focus-visible { outline: 2px solid var(--acce
 .cur-label .where { display: flex; min-width: 0; white-space: nowrap; }
 .cur-label .side { margin-left: var(--space-2); color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* Move notation is never transformed. */
-.cur-label .san, .phase-tag .san { text-transform: none; letter-spacing: 0; }
 .cur-head { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: var(--space-4); }
 .cur-head h2 { font: var(--weight-semibold) var(--text-2xl) / 1.15 var(--font-display); letter-spacing: var(--tracking-display); }
 .cur-head h2:only-child { grid-column: 1 / -1; }
@@ -907,7 +996,7 @@ button.res-sq:hover, button.res-sq:focus-visible { outline: 2px solid var(--acce
  * sentences, in the explanation's place. One portrait size everywhere: --coach-portrait. The portrait stands on a light board square, the same
  * in both modes like the board; the bubble is the raised surface with a thin line and a small
  * tail towards him, his name as a small label at its top. The sentences keep `.cur-why`. */
-.coach, .coach-card { --coach-words: var(--weight-regular) var(--text-base) / 1.5 var(--font-ui); }
+.coach, .coach-card, .coach-choice { --coach-words: var(--weight-regular) var(--text-base) / 1.5 var(--font-ui); }
 .coach { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: start; margin-top: var(--space-5); }
 .coach-portrait { display: block; flex: none; width: var(--coach-portrait); height: var(--coach-portrait); overflow: hidden; border-radius: var(--radius-lg); background: var(--sq-light); box-shadow: inset 0 0 0 1px var(--line); }
 .coach-portrait img { display: block; width: 100%; height: 100%; }
@@ -924,6 +1013,31 @@ button.res-sq:hover, button.res-sq:focus-visible { outline: 2px solid var(--acce
 .bubble .why-mv:hover { background: var(--raised-hover); }
 /* The closing line in the overview: one sentence, in his words' face like everything he says. */
 .closing-line { margin-top: var(--space-2); font: var(--coach-words); color: var(--text); }
+/* Mila's terms: underlined in her sentences, each explained once a game in a small box below
+   them (at most two a move); later only the underline, its note on hover. */
+.term { text-decoration: underline dotted var(--accent-text); text-decoration-thickness: 1.5px; text-underline-offset: 3px; cursor: help; }
+.coach-terms { display: grid; gap: var(--space-2); margin: var(--space-3) 0 0; }
+.coach-term { padding: var(--space-2) var(--space-3); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); font-size: var(--text-md); line-height: 1.45; }
+.coach-term dt { font-weight: var(--weight-semibold); color: var(--text-2); }
+.coach-term dd { margin: 2px 0 0; color: var(--muted); }
+/* The choice of coach (Settings → Review, the welcome screen): a radio group of cards. */
+.coach-choice { display: grid; gap: var(--space-3); margin-top: var(--space-4); }
+.coach-choice.compact { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.coach-option {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-4); align-items: start; align-content: start;
+  padding: var(--space-4); text-align: left; font: inherit; color: inherit; cursor: pointer;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg);
+}
+.coach-option:hover { border-color: var(--line-strong); }
+.coach-option[aria-checked="true"] { border-color: var(--accent-text); box-shadow: inset 0 0 0 1px var(--accent-text); }
+.coach-choice.compact .coach-option { grid-template-columns: 1fr; gap: var(--space-3); padding: var(--space-3); }
+.coach-choice.compact .coach-portrait { width: 64px; height: 64px; }
+.coach-portrait.none { display: grid; place-items: center; color: var(--muted); background: var(--raised); }
+.coach-option-name { display: flex; align-items: baseline; gap: var(--space-3); font: var(--weight-semibold) var(--text-xl) / 1.2 var(--font-display); }
+.coach-choice.compact .coach-option-name { font-size: var(--text-lg); }
+.coach-chosen { font: var(--weight-bold) var(--text-xs) / 1 var(--font-ui); letter-spacing: var(--tracking-caps); text-transform: uppercase; color: var(--accent-text); }
+.coach-option-desc { display: block; margin-top: var(--space-2); color: var(--muted); font-size: var(--text-md); line-height: 1.45; max-width: 56ch; }
+.coach-option-sample { display: block; margin-top: var(--space-3); color: var(--text-2); font: var(--coach-words); max-width: 56ch; }
 .why-mv {
   border: 0; background: none; padding: 0 3px; margin: 0 -1px; border-radius: var(--radius-xs); cursor: pointer;
   font: inherit; font-weight: var(--weight-bold); color: inherit; white-space: nowrap;
@@ -953,7 +1067,10 @@ button.line-mv:hover { background: var(--raised); color: var(--text); }
 .line-mv.first { color: var(--text-2); }
 
 /* ---------- Analysis tab ---------- */
-.an-engine, .an-variation { padding: var(--space-4) var(--space-6); border-bottom: 1px solid var(--line); }
+.an-engine, .an-variation, .an-explorer { padding: var(--space-4) var(--space-6); border-bottom: 1px solid var(--line); }
+/* The explorer in the analysis board: its own block, no rule of its own above it. */
+.an-explorer { padding-top: var(--space-3); }
+.an-explorer .ex { margin-top: 0; border-top: 0; padding-top: 0; }
 .an-engine .section-head, .an-variation .section-head, .an-moves .section-head { margin-bottom: var(--space-2); }
 .an-variation .actions { margin-top: var(--space-3); }
 .an-moves .meta { margin: 0; display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 var(--space-3); }
@@ -979,6 +1096,9 @@ button.line-mv:hover { background: var(--raised); color: var(--text); }
    its column heads stay, and the current move is kept clear of the heads and the fades. */
 .panel-body.an-body { overflow: hidden; display: flex; flex-direction: column; }
 .an-body > .an-engine, .an-body > .an-variation { flex: none; }
+/* The explorer gives way before the move list does: it scrolls, the list keeps a few rows. */
+.an-body > .an-explorer { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+.an-body > .an-moves { min-height: 9rem; }
 .an-body > .an-moves { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .an-scroll { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; margin-right: calc(-1 * var(--space-6)); padding-right: var(--space-6); padding-bottom: var(--space-4); }
 .an-scroll .move-table thead th { position: sticky; top: 0; z-index: 1; background: var(--surface); }
@@ -999,15 +1119,14 @@ button.line-mv:hover { background: var(--raised); color: var(--text); }
 .pz .board-col { width: min(100%, calc(100vh - 96px)); }
 .pz .stage { padding-top: var(--space-4); padding-bottom: var(--space-4); }
 .pz-head { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
-.pz-head .seg { justify-self: start; }
-.pz-filters > summary .count { margin-left: 2px; padding: 0 7px; border-radius: var(--radius-pill); background: var(--raised); color: var(--text-2); font-size: var(--text-xs); font-weight: var(--weight-heavy); }
-.pz-filter-rows { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-3); }
-.pz-theme { display: flex; align-items: center; gap: var(--space-2); }
 /* Your weak motifs in the panel head, a shortcut into the theme filter: one row per
    motif, the theme as a toggle and how often you allowed and missed it beside it. */
-.pz-weak { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: var(--space-1) var(--space-3); justify-items: start; }
-.pz-weak > .label { grid-column: 1 / -1; }
-.pz-weak-n { display: inline-flex; gap: var(--space-2); color: var(--muted); font-size: var(--text-sm); }
+/* The settings unfolded in place of the task; the counts and the rating at the end of This session. */
+.pz-settings { padding: var(--space-3) var(--space-6) var(--space-5); }
+.pz-settings-foot { margin-top: var(--space-3); display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.pz-settings-foot .btn { margin-left: auto; }
+.pz-settings-foot .link-btn { font-size: var(--text-sm); }
+.pz-sess-foot { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-3); flex-wrap: wrap; }
 .pz-count { color: var(--faint); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
 .pz-count.kvs { gap: var(--space-1) var(--space-4); }
 .pz-count .topic { color: var(--muted); font-weight: var(--weight-semibold); }
@@ -1030,7 +1149,6 @@ button.line-mv:hover { background: var(--raised); color: var(--text); }
 
 /* Puzzle runs: the mode switch, then clock, solved and lives in one row; nothing else in
    the head while a run is on. Lives are hearts that empty (shape, not only color). */
-.pz-modes { margin-top: var(--space-1); }
 .pz-run { display: flex; align-items: flex-end; gap: var(--space-6); margin-top: var(--space-3); }
 .pz-run-stat { display: grid; gap: 2px; }
 .pz-run-stat .label { color: var(--muted); }
@@ -1069,8 +1187,7 @@ button.line-mv:hover { background: var(--raised); color: var(--text); }
 .pz-due { margin-top: var(--space-2); color: var(--muted); font-size: var(--text-md); }
 .pz-notice { color: var(--text-2); font-size: var(--text-sm); }
 .pz-notice .link-btn { font-size: var(--text-sm); }
-/* Difficulty and your puzzle rating, shown when Lichess puzzles are on. */
-.pz-level { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
+/* Your puzzle rating (Lichess puzzles on), at the end of This session. */
 .pz-rating { color: var(--muted); font-size: var(--text-sm); }
 .pz-rating b { color: var(--text); font-size: var(--text-md); font-weight: var(--weight-bold); margin-left: 4px; }
 
@@ -1092,6 +1209,7 @@ button.line-mv:hover { background: var(--raised); color: var(--text); }
 /* Endgame drills. Your moves against the limit in the run head's face; the drills of a
    topic as rows: last result (the history's square and symbol), name, due / new, best, goal. */
 .eg-due { margin-left: 6px; padding: 0 5px; border-radius: var(--radius-pill); background: var(--accent-soft); color: var(--accent-text); font-size: var(--text-xs); font-weight: var(--weight-heavy); }
+.opts .eg-due { margin-left: 0; }
 /* A drill's name with its topic small above it (structure instead of "·"). */
 .eg-name { display: grid; gap: 1px; margin-bottom: var(--space-2); }
 /* The topic over the name ("From your game against …") stays on one line; a long name ends in "…". */
@@ -1132,9 +1250,7 @@ button.line-mv:hover { background: var(--raised); color: var(--text); }
 .ins-wrap { max-width: 1040px; margin: 0 auto; padding: var(--space-6) var(--space-8) var(--space-12); }
 .ins-head { display: grid; gap: var(--space-3); padding-bottom: var(--space-3); }
 .ins-head h1 { font: var(--weight-semibold) var(--text-2xl) / var(--leading-tight) var(--font-display); letter-spacing: var(--tracking-display); }
-.ins-filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
-.ins-filters .seg.sm button:hover { color: var(--text); }
-.ins-check { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--muted); font-size: var(--text-sm); font-weight: var(--weight-semibold); }
+.ins-filters { margin-top: var(--space-2); max-width: 40rem; }
 .ins-coverage { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-4); color: var(--muted); font-size: var(--text-md); }
 .ins-coverage b { color: var(--text-2); font-weight: var(--weight-bold); }
 .ins-coverage .note, .ins-coverage.note { color: var(--faint); font-size: var(--text-sm); }
@@ -1376,7 +1492,7 @@ button.cat:focus-visible { outline: 2px solid var(--focus-ring); outline-offset:
 .lib-head { display: flex; align-items: center; gap: var(--space-8); flex-wrap: wrap; }
 .lib-head h1 { font: var(--weight-semibold) var(--text-2xl) / var(--leading-tight) var(--font-display); letter-spacing: var(--tracking-display); }
 .lib-head .tabs { align-self: stretch; align-items: center; }
-.lib-head .seg { margin-left: auto; }
+.lib-head .opts { margin-left: auto; }
 /* A count in a tab (lines due). */
 .tab-count { margin-left: 6px; padding: 0 6px; border-radius: var(--radius-pill); background: var(--accent-soft); color: var(--accent-text); font-size: var(--text-xs); font-weight: var(--weight-heavy); }
 .lib-search { margin-top: var(--space-6); max-width: 420px; }
@@ -1456,6 +1572,9 @@ button.cat:focus-visible { outline: 2px solid var(--focus-ring); outline-offset:
 }
 .tr-list button:hover { background: var(--raised); color: var(--text); }
 .tr-list .name { flex: 1; min-width: 0; font-size: var(--text-md); font-weight: var(--weight-semibold); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The pawn in the name's first line, on its baseline; the variation below starts under the name. */
+.tr-list .name { padding-left: 1.165em; }
+.tr-list .name > .side-pawn { margin-left: -1.165em; }
 /* The variation on a line of its own below the opening (structure instead of "·"). */
 .tr-list .var { display: block; color: var(--muted); font-size: var(--text-sm); font-weight: var(--weight-medium); overflow: hidden; text-overflow: ellipsis; }
 .tr-list li > button:first-child { padding-block: 6px; }
@@ -1473,11 +1592,9 @@ button.cat:focus-visible { outline: 2px solid var(--focus-ring); outline-offset:
 /* ---------- The line's side and your answer ----------
  * A small side square before every line (the side that chooses it) in the variations, the
  * search and the line's head; "Learn as" switches the side you learn it as. */
-.lib-card-name .side-sq, .lib-line-name .side-sq, .lib-row-name .side-sq { margin-right: 6px; vertical-align: -0.05em; }
-.lib-line-name, .lib-row-name { display: inline-flex; align-items: center; min-width: 0; }
+.lib-line-name, .lib-row-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lib-learn-as { margin-top: var(--space-4); display: flex; align-items: center; gap: var(--space-3); }
 .lib-learn-as-label { color: var(--muted); font-size: var(--text-sm); font-weight: var(--weight-semibold); }
-.lib-learn-as .seg button { display: inline-flex; align-items: center; gap: 6px; }
 /* Your answer: the move added after the other side's last move, with its small tag. */
 .lib-moves button.answer { box-shadow: inset 0 -2px 0 var(--accent-text); border-radius: var(--radius-xs) var(--radius-xs) 0 0; }
 .lib-moves button.answer[aria-current="true"] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent), inset 0 -2px 0 var(--accent-text); }
@@ -1501,3 +1618,50 @@ button.cat:focus-visible { outline: 2px solid var(--focus-ring); outline-offset:
 .tr-foot .btn { flex: 1; }
 .tr-foot .btn.tr-next { flex: 2; gap: var(--space-3); }
 .tr-next .due { font-weight: var(--weight-medium); opacity: 0.75; }
+
+/* ---------- Opening lessons (docs/opening-lessons-plan.md) ---------- */
+/* The two steps of a lesson, the current one in the accent. */
+.lesson-steps { display: flex; gap: var(--space-3); margin: var(--space-3) 0 0; padding: 0; list-style: none; font-size: var(--text-sm); color: var(--faint); }
+.lesson-steps li[aria-current="step"] { color: var(--text); font-weight: var(--weight-semibold); }
+.lesson-steps li + li::before { content: ""; display: inline-block; width: 5px; height: 5px; margin-right: var(--space-3); border-radius: 50%; background: var(--line-strong); vertical-align: middle; }
+.lesson-count { margin-top: var(--space-2); color: var(--faint); font-size: var(--text-sm); }
+.lesson-move { margin-top: var(--space-4); display: flex; align-items: baseline; gap: var(--space-3); }
+.lesson-san { font: var(--weight-semibold) var(--text-2xl) / 1 var(--font-ui); font-variant-numeric: tabular-nums; }
+.lesson-who { color: var(--muted); font-size: var(--text-sm); }
+.lesson-start { margin-top: var(--space-4); color: var(--muted); font-size: var(--text-md); }
+.lesson-why { margin-top: var(--space-3); }
+.lesson-moves { margin-top: var(--space-5); }
+.lesson-moves button.ahead { opacity: 0.45; }
+.lesson-note { margin-top: var(--space-4); color: var(--faint); font-size: var(--text-sm); max-width: 52ch; }
+.lesson-foot { display: flex; align-items: center; gap: var(--space-2); }
+.lesson-skip { margin-left: auto; font-size: var(--text-sm); }
+.lesson-ask { margin-top: var(--space-4); color: var(--text-2); font-size: var(--text-md); line-height: 1.5; }
+
+/* ---------- Opening explorer (docs/opening-explorer-plan.md) ---------- */
+.ex { margin-top: var(--space-4); border-top: 1px solid var(--line); padding-top: var(--space-3); }
+.ex-head { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; min-height: 28px; }
+.ex-title { margin-right: auto; font-size: var(--text-xs); font-weight: var(--weight-bold); letter-spacing: var(--tracking-caps); text-transform: uppercase; color: var(--faint); }
+.ex-select { font: inherit; font-size: var(--text-sm); color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 2px 6px; }
+.ex-note { margin-top: var(--space-2); color: var(--muted); font-size: var(--text-md); line-height: 1.5; }
+.ex-note.fallback { color: var(--text-2); }
+.ex-note.ex-error { color: var(--status-error); }
+.ex-bands { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
+.ex-table { width: 100%; border-collapse: collapse; margin-top: var(--space-2); font-size: var(--text-md); }
+.ex-table td { padding: 4px 0; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.ex-san { width: 92px; font-weight: var(--weight-semibold); white-space: nowrap; }
+.ex-table tr.is-mark .ex-san { color: var(--accent-text); }
+.ex-tag { margin-left: 5px; font-size: var(--text-xs); font-weight: var(--weight-bold); color: var(--accent-text); }
+.ex-pct { width: 44px; text-align: right; color: var(--text-2); padding-right: 10px !important; }
+.ex-n { width: 52px; text-align: right; color: var(--faint); font-size: var(--text-sm); padding-right: 10px !important; }
+.ex-bar { display: flex; gap: 1px; padding: 1px; height: 16px; border-radius: 3px; overflow: hidden; background: var(--wdl-edge); font-size: 10px; line-height: 14px; font-weight: var(--weight-bold); }
+.ex-bar span { display: block; text-align: center; overflow: hidden; white-space: nowrap; }
+.ex-bar span:empty { min-width: 0; }
+.ex-bar .w { background: var(--wdl-white); color: var(--wdl-white-text); }
+.ex-bar .d { background: var(--wdl-draw); color: var(--wdl-draw-text); }
+.ex-bar .b { background: var(--wdl-black); color: var(--wdl-black-text); }
+.ex-toggle { display: inline-flex; align-items: center; gap: 4px; padding: 2px 0; border: 0; background: none; cursor: pointer; font: inherit; font-size: var(--text-xs); font-weight: var(--weight-bold); letter-spacing: var(--tracking-caps); text-transform: uppercase; color: var(--faint); }
+.ex-toggle:hover { color: var(--text-2); }
+.ex-toggle svg { transition: transform var(--dur-fast) var(--ease-out); }
+.ex-toggle[aria-expanded="true"] svg { transform: rotate(90deg); }
+.ex-missing { color: var(--muted); font-size: var(--text-sm); }
+.ex-foot { margin-top: var(--space-2); color: var(--faint); font-size: var(--text-xs); line-height: 1.5; }

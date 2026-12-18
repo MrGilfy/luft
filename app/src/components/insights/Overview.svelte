@@ -6,7 +6,8 @@
   import { shortDate, signed } from "../../lib/format";
   import { fmt, m } from "../../lib/i18n";
   import { insights, sample } from "../../lib/insights.svelte";
-  import type { InsightsReport, LastGame } from "../../lib/ipc";
+  import type { InsightsReport, LastGame, RatingPool } from "../../lib/ipc";
+  import PoolSwitch from "../PoolSwitch.svelte";
   import { puzzles } from "../../lib/puzzles.svelte";
   import MiniBoard from "./MiniBoard.svelte";
   import Spark from "./Spark.svelte";
@@ -34,9 +35,17 @@
     return { text: fmt(up ? m.insights.trendUp : m.insights.trendDown, { now: acc1(a.recent.mean), before: acc1(a.before.mean) }), clear: true };
   });
 
-  const pool = $derived(o.pools[0] ?? null);
-  /** Other pools are named only with 10 games or more. */
-  const others = $derived(o.pools.slice(1).filter((p) => p.ids.length >= 10).map((p) => `${poolName(p, " ")} ${p.points[p.points.length - 1][1]}`));
+  // The rating of one pool (platform and time control, never mixed), a switch between the pools
+  // the filters leave; preset to the pool played most of the last 60 rated games.
+  const poolKey = (p: RatingPool) => `${p.source}|${p.time_class ?? ""}`;
+  const lately = $derived.by(() => {
+    const recent = o.pools.flatMap((p) => p.points.map((pt) => [pt[0], poolKey(p)] as const)).sort((a, b) => b[0] - a[0]).slice(0, 60);
+    const counts = new Map<string, number>();
+    for (const [, k] of recent) counts.set(k, (counts.get(k) ?? 0) + 1);
+    return [...o.pools].sort((a, b) => (counts.get(poolKey(b)) ?? 0) - (counts.get(poolKey(a)) ?? 0) || b.ids.length - a.ids.length);
+  });
+  const pool = $derived(lately.find((p) => poolKey(p) === insights.ratingPool) ?? lately[0] ?? null);
+  const poolChoices = $derived(lately.map((p) => ({ key: poolKey(p), name: poolName(p, " "), rating: p.points[p.points.length - 1][1], games: p.ids.length })));
 
   /** The last games in runs of the same result. */
   const runs = $derived.by(() => {
@@ -116,11 +125,9 @@
       {@const last = pool.points[pool.points.length - 1][1]}
       {@const settled = pool.provisional > 0 && pool.points.length - pool.provisional >= 5 ? pool.points.slice(pool.provisional) : pool.points}
       <div class="big-row"><div class="big num">{last}</div>{#if pool.ids.length >= 10}<Spark values={settled.map((p) => p[1])} />{/if}</div>
-      <!-- The rating pool as a chip, its trend beside it. -->
+      <!-- The rating pool as a switch, its trend beside it. -->
       <div class="ins-pool sub">
-        <button class="cat" title={poolName(pool, ", ")} onclick={() => insights.show(poolName(pool, ", "), pool.ids)}>
-          {#if pool.source === "pgn"}<span class="k">{m.games.sourceShort.pgn}</span>{:else}<span class="src" aria-hidden="true">{pool.source === "lichess" ? "L" : "C"}</span>{/if}{pool.time_class ? m.games.timeClasses[pool.time_class] : pool.source === "pgn" ? "" : m.games.sourceShort[pool.source]}
-        </button>
+        <PoolSwitch pools={poolChoices} value={poolKey(pool)} onchange={(k) => insights.setRatingPool(k)} />
         {#if pool.ids.length >= 10}
           {@const [before, after] = around(m.insights.since, "change", { date: shortDate(settled[0][0]) })}
           <span>{before}<span class="trend num">{signed(last - settled[0][1])}</span>{after}</span>
@@ -128,7 +135,6 @@
           <span>{gamesCount(pool.ids.length)}</span>
         {/if}
       </div>
-      {#if others.length}<div class="sub faint">{fmt(m.insights.alsoPools, { pools: others.join(", ") })}</div>{/if}
     {:else}
       <div class="big faint">—</div>
       <div class="sub">{m.insights.noRated}</div>
@@ -154,7 +160,7 @@
             class="res-sq {g.outcome}"
             title={title(g)}
             aria-label={fmt(m.insights.squareLabel, { outcome: m.games.outcomes[g.outcome], opponent: g.opponent, date: shortDate(g.played_at) })}
-            onclick={() => app.openReview(g.id)}>{letter(g)}</button>
+            onclick={() => app.openReview(g.id)}><span>{letter(g)}</span></button>
         {/each}
       </span>
     {/each}

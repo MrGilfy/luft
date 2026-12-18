@@ -30,6 +30,13 @@ Luft never asks for a password or a token.
 - The Lichess puzzle database (`database.lichess.org`), from Puzzles or Settings → Puzzles.
 - Endgame tables for up to 5 pieces (`tablebase.lichess.ovh`), in Settings → Endgame tables.
 
+**The opening explorer's data** (only when you start it, in Settings → Openings or below a lesson)
+
+- A file of move counts built from Lichess's open games, from Luft's own release on GitHub
+  (`github.com/MrGilfy/luft/releases`, tag `explorer-data`), with a small description of it
+  (month, size, checksum). Luft asks for that description again only when you click "Check for
+  new data"; it never looks on its own. Looking up a position happens on your computer.
+
 **The Lichess tablebase** (off unless you turn it on, in Settings → Endgame tables)
 
 - For positions from your own games with 6 or 7 pieces that no table on your computer covers,

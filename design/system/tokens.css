@@ -115,6 +115,15 @@
   --evalbar-radius: var(--radius-xs);
   --evalbar-white: #efe8dc;
   --evalbar-black: #3a342d;
+  /* The explorer's results bar (White wins / draws / Black wins): content colors like the eval
+     bar, the same in both modes. The bar sits in an edge (--wdl-edge, per mode) with a hairline
+     between the parts, so the black part stands off a dark panel and the white off a light one. */
+  --wdl-white: #efe8dc;
+  --wdl-white-text: #3b342c;
+  --wdl-draw: #a39a8c;
+  --wdl-draw-text: #221e19;
+  --wdl-black: #3a342d;
+  --wdl-black-text: #ede6d9;
   /* Side markers (which color someone plays): content, identical in both modes. */
   --side-white: #f6efe2;
   --side-black: #141210;
@@ -135,6 +144,7 @@
   --raised-hover: #322d28;
   --line: #36312b;
   --line-strong: #4a433a;
+  --wdl-edge: #857a6c;
   --text: #ede6d9;
   --text-2: #d9d1c3;
   --muted: #a39a8c;
@@ -197,6 +207,7 @@
   --raised-hover: #e3dbcc;
   --line: #ddd3c3;
   --line-strong: #c7baa5;
+  --wdl-edge: #b3a58f;
   --text: #221e19;
   --text-2: #3b342c;
   --muted: #655c50;

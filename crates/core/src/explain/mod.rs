@@ -8,6 +8,7 @@
 //! apply to every analyzed game at once.
 
 mod good;
+pub mod idea;
 pub(crate) mod motifs;
 mod position;
 mod see;

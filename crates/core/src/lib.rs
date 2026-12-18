@@ -8,6 +8,7 @@ pub mod adapter;
 pub mod endgame;
 pub mod engine;
 pub mod explain;
+pub mod explorer;
 pub mod game;
 pub mod insights;
 pub mod library;

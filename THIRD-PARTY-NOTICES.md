@@ -63,9 +63,9 @@ From two packs by Kenney (www.kenney.nl), both under CC0 1.0 (public domain dedi
 | `correct.ogg` | `confirmation_001.ogg` (−8 dB) | Interface Sounds |
 | `wrong.ogg` | `error_008.ogg` | Interface Sounds |
 
-### The coach's portrait (`app/public/coaches/burl.svg`)
+### The coaches' portraits (`app/public/coaches/burl.svg`, `app/public/coaches/mila.svg`)
 
-Burl's portrait is put together from Open Peeps by Pablo Stanley (https://www.openpeeps.com/), under CC0 1.0 (public domain dedication, https://creativecommons.org/publicdomain/zero/1.0/), through DiceBear's "Open Peeps" style (https://www.dicebear.com/styles/open-peeps, itself CC0 1.0 for the design). Only parts (the "grayShort" head, the "full2" beard, the "serious" face, the "glasses2" glasses) and colors were chosen (`design/coach/gen-avatars.mjs`); the SVG keeps its source and license in its metadata. DiceBear's code (MIT) ran once to make the file and is not part of the app. No attribution is required; we credit Pablo Stanley anyway.
+Burl's and Mila's portraits are put together from Open Peeps by Pablo Stanley (https://www.openpeeps.com/), under CC0 1.0 (public domain dedication, https://creativecommons.org/publicdomain/zero/1.0/), through DiceBear's "Open Peeps" style (https://www.dicebear.com/styles/open-peeps, itself CC0 1.0 for the design). Only parts (Burl: the "grayShort" head, the "full2" beard, the "serious" face, the "glasses2" glasses; Mila: the "bun" head and the "smile" face) and colors were chosen (`design/coach/gen-avatars.mjs`); each SVG keeps its source and license in its metadata. DiceBear's code (MIT) ran once to make the file and is not part of the app. No attribution is required; we credit Pablo Stanley anyway.
 
 ## Not bundled, used at runtime
 
@@ -93,5 +93,6 @@ Burl's portrait is put together from Open Peeps by Pablo Stanley (https://www.op
 - The expected-points model's coefficients were fitted on the Lichess open database (CC0) with the development tool `tools/ep-fit`; no database content is shipped.
 - Opening names from [`lichess-org/chess-openings`](https://github.com/lichess-org/chess-openings), CC0-1.0, bundled in `crates/core/data/openings/` (commit and details in its README).
 - Lichess puzzle database (CC0), downloaded on request into the data folder, not shipped.
+- The opening explorer's data: move counts built with `tools/explorer-build` from a month of the Lichess open database (CC0), published as its own release asset (tag `explorer-data`), downloaded on request into the data folder, not shipped.
 - Syzygy endgame tables from the Lichess mirror (free to use), downloaded on request, not shipped.
 - Test fixtures (`crates/adapters/tests/fixtures/`) are answers of the public APIs with the opponents' names replaced.

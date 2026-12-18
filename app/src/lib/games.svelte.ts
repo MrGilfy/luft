@@ -1,12 +1,15 @@
 // State of the game list: filters (remembered), loaded pages, selection, sync status and
 // the PGN import flow. Data comes from the Rust side; nothing is stored here for good.
 
+import { loadPool, savePool } from "./ratingPool";
 import { fmt, m } from "./i18n";
 import {
   ipc,
   type Cursor,
+  type FilterOptions,
   type GameFilter,
   type GameRow,
+  type RatingLine,
   type ImportProgress,
   type ImportReport,
   type Inspection,
@@ -17,6 +20,7 @@ import {
   type SyncStatus,
   type TimeClass,
 } from "./ipc";
+import { migratePeriod, periodRange, type Period } from "./period";
 
 /** Time filter buttons; Bullet includes Ultrabullet. */
 export type TimeGroup = "bullet" | "blitz" | "rapid" | "classical" | "daily";
@@ -28,7 +32,7 @@ const TIME_GROUPS: Record<TimeGroup, TimeClass[]> = {
   daily: ["daily"],
 };
 
-export type Period = "all" | "7" | "30" | "365" | "custom";
+export type { Period };
 export type Mode = "rated" | "casual";
 
 export interface Filters {
@@ -51,28 +55,18 @@ const PAGE = 100;
 function loadFilters(): Filters {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return { ...EMPTY, ...JSON.parse(raw) };
+    if (raw) {
+      const saved = { ...EMPTY, ...JSON.parse(raw) } as Filters;
+      return { ...saved, period: migratePeriod(saved.period) };
+    }
   } catch {
     // Storage unavailable or broken: start without filters.
   }
   return structuredClone(EMPTY);
 }
 
-function localDay(value: string, endOfDay: boolean): number | null {
-  const [y, mo, d] = value.split("-").map(Number);
-  if (!y || !mo || !d) return null;
-  return endOfDay ? new Date(y, mo - 1, d, 23, 59, 59, 999).getTime() : new Date(y, mo - 1, d).getTime();
-}
-
 export function toQuery(f: Filters, now = Date.now()): GameFilter {
-  let from: number | null = null;
-  let to: number | null = null;
-  if (f.period === "custom") {
-    from = localDay(f.from, false);
-    to = localDay(f.to, true);
-  } else if (f.period !== "all") {
-    from = now - Number(f.period) * 86_400_000;
-  }
+  const { from, to } = periodRange(f.period, f.from, f.to, now);
   return {
     sources: f.sources,
     time_classes: f.times.flatMap((t) => TIME_GROUPS[t]),
@@ -85,9 +79,54 @@ export function toQuery(f: Filters, now = Date.now()): GameFilter {
   };
 }
 
-/** Filters set behind the "Filters" button (search and period are not counted). */
+/** The time classes behind some time groups. */
+export function timeClassesOf(groups: TimeGroup[]): TimeClass[] {
+  return groups.flatMap((g) => TIME_GROUPS[g]);
+}
+
+/** The time filter's groups that there are games for (Bullet stands for Ultrabullet too). */
+export function timeGroupsOf(classes: TimeClass[]): TimeGroup[] {
+  return (Object.keys(TIME_GROUPS) as TimeGroup[]).filter((g) => TIME_GROUPS[g].some((c) => classes.includes(c)));
+}
+
+/** Filters set behind the "Filters" button, the period among them (search is not counted). */
 export function activeCount(f: Filters): number {
-  return f.sources.length + f.times.length + f.outcomes.length + f.colors.length + f.modes.length;
+  return [f.sources, f.times, f.outcomes, f.colors, f.modes].filter((l) => l.length > 0).length + (f.period !== "all" ? 1 : 0);
+}
+
+/** "a", "a and b", "a, b and c". */
+export function andList(items: string[]): string {
+  if (items.length < 2) return items.join("");
+  return fmt(m.games.say.and, { a: items.slice(0, -1).join(", "), b: items[items.length - 1] });
+}
+
+/** A short local date: "1 Nov 2026". */
+function dayText(value: string): string {
+  const [y, mo, d] = value.split("-").map(Number);
+  return y && mo && d ? new Date(y, mo - 1, d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
+}
+
+/** What the filters keep, as a sentence: "Blitz and rapid games, won, as Black, on Lichess,
+ *  last 30 days." */
+export function filterSentence(f: Filters): string {
+  const say = m.games.say;
+  const times = f.times.map((t) => m.games.timeClasses[t].toLowerCase());
+  let s = times.length ? fmt(say.times, { list: andList(times) }) : say.all;
+  s = s.charAt(0).toUpperCase() + s.slice(1);
+  if (f.outcomes.length) s += fmt(say.outcomes, { list: andList(f.outcomes.map((o) => m.games.outcomes[o].toLowerCase())) });
+  if (f.colors.length === 1) s += fmt(say.side, { side: m.games.sides[f.colors[0]] });
+  if (f.sources.length) s += " " + fmt(say.sources, { list: andList(f.sources.map((x) => m.games.sources[x])) });
+  if (f.modes.length === 1) s += f.modes[0] === "rated" ? say.rated : say.casual;
+  if (f.period === "custom") {
+    const from = dayText(f.from);
+    const to = dayText(f.to);
+    if (from && to) s += fmt(say.range, { from, to });
+    else if (from) s += fmt(say.since, { from });
+    else if (to) s += fmt(say.until, { to });
+  } else if (f.period !== "all") {
+    s += fmt(say.last, { period: m.choice.periods[f.period] });
+  }
+  return s + ".";
 }
 
 export function isFiltered(f: Filters): boolean {
@@ -120,8 +159,18 @@ class GamesStore {
   filters = $state<Filters>(loadFilters());
   selection = $state<Selection | null>(null);
   rows = $state<GameRow[]>([]);
+  /** The rating line's pools within the platform and time filters, played most lately first. */
+  ratingLines = $state<RatingLine[]>([]);
+  /** The pool picked for the rating line this session (`source|time_class`); null: the preset. */
+  ratingPool = $state<string | null>(loadPool("luft.games.ratingPool"));
+  setRatingPool(pool: string) {
+    this.ratingPool = pool;
+    savePool("luft.games.ratingPool", pool);
+  }
   next = $state<Cursor | null>(null);
   summary = $state<Summary | null>(null);
+  /** What the filters offer: the sources and time classes there are games for. */
+  options = $state<FilterOptions | null>(null);
   /** All stored games, ignoring filters (decides the empty state). */
   total = $state<number | null>(null);
   loading = $state(false);
@@ -174,16 +223,20 @@ class GamesStore {
     const limit = Math.max(PAGE, Math.min(this.rows.length, 1000));
     this.loading = true;
     try {
-      const [page, summary, all] = await Promise.all([
+      const [page, summary, all, options, lines] = await Promise.all([
         ipc.gamesList(query, null, limit),
         ipc.gamesSummary(query),
         ipc.gamesSummary(toQuery(EMPTY)),
+        ipc.gamesOptions(),
+        ipc.gamesRatingLines(query),
       ]);
       if (generation !== this.generation) return;
+      this.ratingLines = lines ?? [];
       this.rows = page?.rows ?? [];
       this.next = page?.next ?? null;
       this.summary = summary;
       this.total = all?.total ?? 0;
+      if (options) this.options = options;
       this.error = null;
       if (!this.rows.some((r) => r.id === this.selectedId)) this.selectedId = null;
     } catch (e) {

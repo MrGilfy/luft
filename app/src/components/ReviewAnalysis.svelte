@@ -11,6 +11,7 @@
   import { review, type Node } from "../lib/review.svelte";
   import { engine } from "../lib/engine.svelte";
   import EngineMissing from "./EngineMissing.svelte";
+  import Explorer from "./Explorer.svelte";
   import { fitTable } from "../lib/fitTable";
   import { scrollEdge } from "../lib/scrollEdge";
 
@@ -21,6 +22,9 @@
   const main = $derived(review.root ? review.mainline() : []);
   const result = $derived(review.analysis?.review ?? null);
   const variation = $derived(node ? review.variationStart() : null);
+  // The explorer only has the first 15 moves; the game's move from here is marked.
+  const EXPLORER_PLIES = 30;
+  const gameMove = $derived(node?.children.find((c) => c.main) ?? null);
 
   // Saved lines of the current position (main line only), White's point of view.
   const saved = $derived.by(() => {
@@ -112,6 +116,12 @@
     {/each}
   {/if}
 </div>
+
+{#if node && node.ply < EXPLORER_PLIES}
+  <div class="an-explorer">
+    <Explorer fen={node.fen} mark={gameMove ? { uci: gameMove.uci ?? "", label: "game", san: gameMove.san } : null} rows={4} compact collapsible />
+  </div>
+{/if}
 
 {#if variation && variationNodes.length}
   <div class="an-variation">

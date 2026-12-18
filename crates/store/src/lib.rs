@@ -31,7 +31,7 @@ pub use learned::{LearnedAttempt, LearnedLine, NewLine};
 pub use puzzles::{AttemptResult, GamePuzzle, PuzzleRow, PuzzleScan, RatingState, StoredPuzzle};
 pub use endgames::{EndgameAttempt, EndgamePosition, EndgameProgress, ScanGame};
 pub use runs::{RunItem, RunRecord, RunSummary};
-pub use query::{Cursor, GameDetail, GameFilter, GamePage, GameRow, MoveRow, PlayerRow, Summary};
+pub use query::{Cursor, GameDetail, GameFilter, GamePage, GameRow, MoveRow, PlayerRow, RatingLine, Summary};
 pub use sync::SyncRecord;
 
 const MIGRATIONS: &[&str] =

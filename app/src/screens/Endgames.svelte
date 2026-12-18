@@ -12,7 +12,6 @@
   import Undo2 from "@lucide/svelte/icons/undo-2";
   import X from "@lucide/svelte/icons/x";
   import Board, { type Arrow, type SquareMark } from "../components/Board.svelte";
-  import SideSquare from "../components/SideSquare.svelte";
   import EndgameTables from "../components/EndgameTables.svelte";
   import PuzzleCategory from "../components/PuzzleCategory.svelte";
   import { app } from "../lib/app.svelte";
@@ -21,6 +20,7 @@
   import type { DrillInfo } from "../lib/ipc";
   import { moveLabelAt, sanLine } from "../lib/puzzles.svelte";
   import { scrollEdge } from "../lib/scrollEdge";
+  import Choice from "../components/Choice.svelte";
 
   const t = m.endgames;
 
@@ -100,6 +100,13 @@
   const yours = $derived(endgames.topic === "yours");
 
   const counts = $derived(topicCounts(endgames.drills, endgames.topic, Date.now()));
+  /** The chapters as one choice row; a chapter's due drills as a small number beside its name. */
+  const topicOptions = $derived(
+    endgames.topics.map((tp) => {
+      const due = topicCounts(endgames.drills, tp, Date.now()).due;
+      return { value: tp, label: t.topicsShort[tp], title: due ? fmt(t.topicDue, { topic: t.topics[tp], n: due }) : t.topics[tp] };
+    }),
+  );
   /** The goal shows per drill only where a topic mixes goals. */
   const mixedGoals = $derived(new Set(endgames.list.map((x) => x.goal)).size > 1);
 
@@ -236,16 +243,14 @@
 
   <aside class="panel rv-panel pz-panel" aria-label={t.panel}>
     <header class="panel-head pz-head">
-      <PuzzleCategory />
+      <div class="pz-title"><PuzzleCategory /></div>
       {#if endgames.topics.length > 1}
-        <div class="seg sm" role="group" aria-label={t.topicLabel}>
-          {#each endgames.topics as tp (tp)}
-            {@const due = topicCounts(endgames.drills, tp, Date.now()).due}
-            <button aria-pressed={endgames.topic === tp} title={due ? fmt(t.topicDue, { topic: t.topics[tp], n: due }) : t.topics[tp]} onclick={() => endgames.setTopic(tp)}>
-              {t.topicsShort[tp]}{#if due}<span class="eg-due num" aria-hidden="true">{due}</span>{/if}
-            </button>
-          {/each}
-        </div>
+        <Choice label={t.topicLabel} options={topicOptions} value={endgames.topic} onchange={(tp) => endgames.setTopic(tp)}>
+          {#snippet item(o)}
+            {@const due = topicCounts(endgames.drills, o.value, Date.now()).due}
+            {o.label}{#if due}<span class="eg-due num" aria-hidden="true">{due}</span>{/if}
+          {/snippet}
+        </Choice>
       {/if}
       {#if counts.n}
         <!-- The topic, then its counts as number and word, set apart by space. -->
@@ -265,7 +270,7 @@
       {#if d && endgames.packReady}
         <div class="section">
           <div class="eg-name">{#if current?.topic}<span class="over" title={current.topic}>{current.topic}</span>{/if}<span class="t">{current?.name}</span></div>
-          <div class="prompt"><SideSquare side={user} label={null} size="lg" />{m.puzzles.toMove[user]}</div>
+          <div class="prompt">{m.puzzles.toMove[user]}</div>
           <div class="prompt-sub">{goalText}</div>
           {#if start && target}
             <div class="pz-run eg-count" aria-live="off">

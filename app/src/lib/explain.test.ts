@@ -9,7 +9,7 @@ const p = (piece: PieceAt["piece"], square: string, color: PieceAt["color"] = "b
 const tr = (won: PieceAt[], gave: PieceAt[] = []): Trade => ({ won, gave });
 
 /** A sentence as text, moves in [brackets], the key move in [*brackets*]. */
-const text = (segments: Segment[]) => segments.map((s) => ("text" in s ? s.text : s.key ? `[*${s.san}*]` : `[${s.san}]`)).join("");
+const text = (segments: Segment[]) => segments.map((s) => ("text" in s ? s.text : "better" in s ? `{${s.san}}` : s.key ? `[*${s.san}*]` : `[${s.san}]`)).join("");
 
 describe("explanation sentences", () => {
   it("names a piece left unprotected and the capture", () => {

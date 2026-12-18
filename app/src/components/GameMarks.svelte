@@ -13,9 +13,9 @@
 {#if kind === "result"}
   <!-- The same squares as the last games in Insights. -->
   {#if row.outcome}
-    <span class="res-sq {row.outcome}" role="img" aria-label={m.games.outcomes[row.outcome]}>{row.outcome === "draw" ? "½" : m.games.outcomeLetter[row.outcome]}</span>
+    <span class="res-sq {row.outcome}" role="img" aria-label={m.games.outcomes[row.outcome]}><span>{row.outcome === "draw" ? "½" : m.games.outcomeLetter[row.outcome]}</span></span>
   {:else}
-    <span class="res-sq none" role="img" aria-label={row.result}>–</span>
+    <span class="res-sq none" role="img" aria-label={row.result}><span class="dash"></span></span>
   {/if}
 {:else if kind === "source"}
   <span class="src" role="img" aria-label={m.games.sourceShort[row.source]} title={m.games.sourceShort[row.source]}>

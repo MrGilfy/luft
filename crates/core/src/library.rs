@@ -536,6 +536,20 @@ pub fn opening(id: &str) -> Option<Opening> {
     })
 }
 
+/// The line an opening lesson teaches (UCI): the main line, with your answer where it ends
+/// with the other side's move, as a learned line has it.
+pub fn lesson_line(id: &str) -> Option<Vec<String>> {
+    let o = opening(id)?;
+    let mut uci = o.main.uci.clone();
+    let white_to_move = uci.len() % 2 == 0;
+    if white_to_move == (o.main.side == Side::White)
+        && let Some(a) = &o.main.answer
+    {
+        uci.push(a.uci.clone());
+    }
+    Some(uci)
+}
+
 /// An opening's name and main line (UCI) by its id, without its variations: for the Train list.
 pub fn name_and_main(id: &str) -> Option<(String, Vec<String>)> {
     data().entries.iter().find(|e| e.id == id).map(|e| (e.name.clone(), e.main.uci.clone()))

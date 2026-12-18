@@ -1,6 +1,6 @@
 // App-wide UI state: current screen, chosen platform, open overlays.
 
-import { inApp, type Platform, type StartScreen } from "./ipc";
+import { inApp, ipc, type Platform, type StartScreen } from "./ipc";
 
 export type Screen = "play" | "review" | "puzzles" | "openings" | "insights" | "settings";
 
@@ -115,6 +115,50 @@ class AppStore {
   playOn(platform: Platform) {
     this.platform = platform;
     this.screen = "play";
+  }
+
+  /** Play only: the sidebar left out, so the page gets the window's width (Ctrl+Shift+F). Not
+   *  remembered: every start and every return to Play shows it again. */
+  sidebarHidden = $state(false);
+  /** Play only: the window in full screen (F11), the sidebar hidden with it. */
+  fullscreen = $state(false);
+  /** The sidebar as it was before full screen, restored when it ends. */
+  private hiddenBefore = false;
+
+  /** Whether the sidebar is left out now. */
+  get bare(): boolean {
+    return this.screen === "play" && (this.sidebarHidden || this.fullscreen);
+  }
+
+  toggleSidebar() {
+    if (this.screen !== "play" || this.fullscreen) return;
+    this.sidebarHidden = !this.sidebarHidden;
+  }
+
+  setFullscreen(on: boolean) {
+    if (on && this.screen !== "play") return;
+    if (on === this.fullscreen) return;
+    if (on) this.hiddenBefore = this.sidebarHidden;
+    else this.sidebarHidden = this.hiddenBefore;
+    this.fullscreen = on;
+    void ipc.playFullscreen(on);
+  }
+
+  /** The window left full screen without us (the window manager): follow it. */
+  fullscreenEnded() {
+    if (!this.fullscreen) return;
+    this.fullscreen = false;
+    this.sidebarHidden = this.hiddenBefore;
+  }
+
+  /** Leaving Play: full screen off, the sidebar back. */
+  leftPlay() {
+    if (this.fullscreen) {
+      this.fullscreen = false;
+      void ipc.playFullscreen(false);
+    }
+    this.sidebarHidden = false;
+    this.hiddenBefore = false;
   }
 }
 

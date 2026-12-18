@@ -10,14 +10,30 @@
   import X from "@lucide/svelte/icons/x";
   import Badge from "./Badge.svelte";
   import Board, { type Arrow, type SquareMark } from "./Board.svelte";
-  import SideSquare from "./SideSquare.svelte";
+  import Explorer from "./Explorer.svelte";
   import { drill, PLAY_ON_MOVES, yourPlies } from "../lib/drill.svelte";
   import { fmt, m } from "../lib/i18n";
   import type { MoveClass } from "../lib/board/badges";
-  import { daysUntil, isMine, moveText, rowVariation, openings as op } from "../lib/openings.svelte";
+  import { daysUntil, isMine, moveText, positionAt, rowVariation, openings as op } from "../lib/openings.svelte";
+  import { lessonRun, lessonVoice } from "../lib/lessonRun.svelte";
+  import { settings } from "../lib/settings.svelte";
   import { scrollEdge } from "../lib/scrollEdge";
 
   const t = m.openings.drill;
+  const tl = m.openings.lesson;
+  /** A lesson's Try phase: practice, and the lesson's end instead of the drill's. */
+  const lesson = $derived(drill.practice !== null);
+  const inList = $derived(lesson ? lessonRun.inList() : undefined);
+  let adding = $state(false);
+  /** Added from this lesson's end (else it was on the list before). */
+  let added = $state(false);
+
+  async function addToList() {
+    adding = true;
+    await op.learn();
+    adding = false;
+    added = true;
+  }
 
   onMount(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -29,9 +45,10 @@
         H: () => drill.hint(),
         s: () => drill.showMove(),
         S: () => drill.showMove(),
-        Escape: () => (drill.phase === "playon" || drill.phase === "thinking" ? drill.finish() : drill.stop()),
+        Escape: () => (drill.practice ? lessonRun.close() : drill.phase === "playon" || drill.phase === "thinking" ? drill.finish() : drill.stop()),
         Enter: () => {
-          if (done) (drill.nextDue() !== null ? drill.next() : drill.again());
+          if (done && drill.practice) lessonRun.again();
+          else if (done) (drill.nextDue() !== null ? drill.next() : drill.again());
         },
       };
       const action = keys[e.key];
@@ -50,8 +67,17 @@
   const san = $derived(drill.lineSan());
   const progress = $derived(drill.progress());
   const n = $derived(line?.moves.length ?? 0);
+  // A lesson's Try: how players answered your last move (the line's answer marked), never the
+  // move you are asked for; before your first move only a short line.
+  const tryExplorer = $derived.by(() => {
+    if (!lesson || !line || drill.phase === "done") return null;
+    let mine = drill.ply - 1;
+    while (mine >= 0 && !isMine(mine, side)) mine--;
+    if (mine < 0) return { fen: null, mark: null, answersTo: null };
+    return { fen: positionAt(line.moves, mine + 1).fen, mark: line.moves[mine + 1] ?? null, answersTo: moveText(mine, san[mine]) };
+  });
   const playingOn = $derived(drill.phase === "playon" || drill.phase === "thinking" || drill.extra.length > 0);
-  const variation = $derived(line ? rowVariation(line, op.learned, m.openings.mainLine) : null);
+  const variation = $derived(line && !drill.practice ? rowVariation(line, op.learned, m.openings.mainLine) : null);
   const dueLeft = $derived(drill.phase === "done" ? (drill.nextDue() === null ? 0 : drill.queue.filter((l, i) => i !== drill.index && l.due_at !== null && l.due_at <= Date.now()).length) : 0);
 
   const arrows = $derived<Arrow[]>(drill.arrow ? [{ orig: drill.arrow[0], dest: drill.arrow[1], kind: "better" }] : []);
@@ -89,6 +115,8 @@
         return playingOn && f.cls ? fmt(t.fine, { san: f.san ?? "" }) : fmt(t.right, { san: f.san ?? "" });
       case "wrong":
         return fmt(t.wrong, { san: f.san ?? "" });
+      case "remember":
+        return fmt(tl.remember[lessonVoice(settings.value.review?.voice)], { text: (f.text ?? "").replace(/^./, (c) => c.toLowerCase()) });
       case "weak":
         return fmt(t.weak, { san: f.san ?? "", cls: f.cls ? m.classes[f.cls as MoveClass] : "" });
       case "thinking":
@@ -132,18 +160,35 @@
     <aside class="panel rv-panel op-panel" aria-label={t.panel}>
       <div class="panel-body" use:scrollEdge>
         <div class="section">
-          <button class="btn sm ghost lib-back" title={t.backTitle} onclick={() => drill.stop()}><ChevronLeft size={16} aria-hidden="true" />{t.back}</button>
+          {#if lesson}
+            <button class="btn sm ghost lib-back" title={tl.backTitle} onclick={() => lessonRun.close()}><ChevronLeft size={16} aria-hidden="true" />{tl.back}</button>
+            <ol class="lesson-steps" aria-label={tl.phasesLabel}>
+              <li>{tl.phases.watch}</li>
+              <li aria-current="step">{tl.phases.try}</li>
+            </ol>
+          {:else}
+            <button class="btn sm ghost lib-back" title={t.backTitle} onclick={() => drill.stop()}><ChevronLeft size={16} aria-hidden="true" />{t.back}</button>
+          {/if}
           <!-- The opening small over its variation, the place in the queue beside (no "·"). -->
           <div class="eg-name tr-name">
             {#if variation}<span class="over">{line.opening_name}</span><span class="t">{variation}</span>{:else}<span class="t">{line.opening_name}</span>{/if}
             {#if drill.queue.length > 1}<span class="dim num">{fmt(t.of, { i: drill.index + 1, n: drill.queue.length })}</span>{/if}
           </div>
-          {#if drill.phase === "done"}
+          {#if drill.phase === "done" && lesson}
+            {@const help = Object.values(drill.cards).filter((c) => c !== "solved").length}
+            <div class="prompt">{tl.done}</div>
+            <div class="prompt-sub">{help ? fmt(tl.doneHelped, { n: help }) : fmt(tl.doneClean, { n: Object.keys(drill.cards).length })}</div>
+            {#if inList}
+              <p class="lesson-ask">{fmt(added ? tl.added : tl.alreadyInList, { name: lessonRun.name })}</p>
+            {:else}
+              <p class="lesson-ask"><strong>{fmt(tl.askList, { name: lessonRun.name })}</strong> {tl.askListNote}</p>
+            {/if}
+          {:else if drill.phase === "done"}
             <div class="prompt">{t.done}</div>
             <div class="prompt-sub">{doneNote}</div>
           {:else}
             {@const mover = drill.phase === "thinking" ? board.turn : side}
-            <div class="prompt"><SideSquare side={mover} label={null} size="lg" />{m.puzzles.toMove[mover]}</div>
+            <div class="prompt">{m.puzzles.toMove[mover]}</div>
             <div class="prompt-sub">
               {playingOn ? fmt(t.playOn, { k: Math.min(drill.playOnDone() + 1, PLAY_ON_MOVES), n: PLAY_ON_MOVES }) : fmt(t.yourMove, { k: progress.current, n: progress.total })}
             </div>
@@ -165,10 +210,21 @@
             {#each drill.extra as x, j (j)}<span class={x.engine ? "engine" : "mine"}>{moveText(n + j, x.san)}</span>{" "}{/each}
             {#if drill.phase === "ask" || drill.phase === "wrong"}<span class="now">{Math.floor(drill.ply / 2) + 1}{drill.ply % 2 === 0 ? "." : "…"}?</span>{/if}
           </p>
+          {#if tryExplorer}
+            <Explorer fen={tryExplorer.fen} mark={tryExplorer.mark ? { uci: tryExplorer.mark, label: "line" } : null} answersTo={tryExplorer.answersTo} />
+          {/if}
         </div>
       </div>
       <footer class="rv-foot tr-foot">
-        {#if drill.phase === "done"}
+        {#if drill.phase === "done" && lesson}
+          {#if inList}
+            <button class="btn" onclick={() => lessonRun.again()}>{tl.again}</button>
+            <button class="btn primary tr-next" onclick={() => lessonRun.close()}>{tl.toOpening}</button>
+          {:else}
+            <button class="btn" onclick={() => lessonRun.close()}>{tl.notNow}</button>
+            <button class="btn primary tr-next" disabled={adding} onclick={() => void addToList()}>{tl.addToList}</button>
+          {/if}
+        {:else if drill.phase === "done"}
           <button class="btn" onclick={() => drill.again()}>{t.again}</button>
           {#if drill.nextDue() !== null}
             <button class="btn primary tr-next" onclick={() => drill.next()}>{t.next}<span class="due num">{fmt(t.nextDue, { n: dueLeft })}</span></button>

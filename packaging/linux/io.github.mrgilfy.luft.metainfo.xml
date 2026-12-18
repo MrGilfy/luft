@@ -4,7 +4,7 @@
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-or-later</project_license>
   <name>Luft</name>
-  <summary>Review your chess games and train on your own computer</summary>
+  <summary>Play chess and review your games</summary>
   <developer id="io.github.mrgilfy">
     <name>MrGilfy</name>
   </developer>
@@ -54,6 +54,14 @@
     <content_attribute id="social-chat">mild</content_attribute>
   </content_rating>
   <releases>
+    <release version="0.2.0" date="2026-12-18">
+      <url type="details">https://github.com/MrGilfy/luft/releases/tag/v0.2.0</url>
+      <description>
+        <p>A second coach, Mila, explains your games in a few short, friendly sentences for players new to chess, and the first start is now a short setup in three steps.</p>
+        <p>Openings can be learned move by move in lessons, with an offline explorer that shows how often each move is played at your level.</p>
+        <p>Play can use the whole window, and puzzles, filters and settings have a calmer look; ratings are shown for one platform and time control at a time.</p>
+      </description>
+    </release>
     <release version="0.1.0" date="2026-12-11">
       <url type="details">https://github.com/MrGilfy/luft/releases/tag/v0.1.0</url>
       <description>

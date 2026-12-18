@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import Nav from "./components/Nav.svelte";
   import Games from "./screens/Games.svelte";
   import Play from "./screens/Play.svelte";
@@ -31,6 +31,29 @@
     if (onboarding || app.screen !== "play") void ipc.playShow(null);
   });
 
+  // Leaving Play brings the sidebar back and ends full screen.
+  $effect(() => {
+    if (app.screen !== "play") untrack(() => app.leftPlay());
+  });
+
+  // Play's keys (caught natively, also while the page has the keyboard) and full screen ended
+  // by the window manager.
+  onMount(() => {
+    const unlistenKeys = ipc.onShortcut((s) => {
+      if (app.screen !== "play" || onboarding) return;
+      if (s === "toggle-sidebar") app.toggleSidebar();
+      else if (s === "toggle-fullscreen") app.setFullscreen(!app.fullscreen);
+      else app.setFullscreen(false);
+    });
+    const unlistenFull = ipc.onWindowFullscreen((on) => {
+      if (!on) app.fullscreenEnded();
+    });
+    return () => {
+      unlistenKeys.then((f) => f());
+      unlistenFull.then((f) => f());
+    };
+  });
+
   // "Start screen: Last used" opens where the app was left.
   $effect(() => {
     void app.screen;
@@ -43,8 +66,8 @@
 {#if onboarding}
   <Welcome />
 {:else}
-  <div class="app">
-    <Nav />
+  <div class="app" class:bare={app.bare} class:playing={app.screen === "play"}>
+    {#if !app.bare}<Nav />{/if}
     <main>
       {#if app.screen === "play"}
         <Play />

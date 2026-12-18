@@ -5,6 +5,7 @@
 
 use luft_core::{
     engine,
+    explain::idea,
     library::{self, Card, Opening, SearchResult, Side},
     review::{self, ExpectedPoints, FittedModel, MoveClass, Thresholds},
     uci::{Engine, Limit, Score},
@@ -37,6 +38,28 @@ pub async fn library_search(query: String, side: Side) -> CmdResult<SearchResult
 #[tauri::command]
 pub async fn library_opening(id: String) -> CmdResult<Opening> {
     blocking(move || library::opening(&id).ok_or_else(|| format!("unknown opening {id}"))).await
+}
+
+/// An opening lesson (docs/opening-lessons-plan.md): the line it teaches (the main line, with
+/// your answer where it needs one), the side it is learned as, and what each move does. Only for
+/// the library's openings; the sentences are made in the UI.
+#[derive(Serialize)]
+pub struct Lesson {
+    pub side: &'static str,
+    pub uci: Vec<String>,
+    pub ideas: Vec<idea::MoveIdea>,
+}
+
+#[tauri::command]
+pub async fn opening_lesson(id: String) -> CmdResult<Lesson> {
+    blocking(move || {
+        let o = library::opening(&id).filter(|o| o.in_library).ok_or_else(|| format!("no lesson for {id}"))?;
+        let uci = library::lesson_line(&id).ok_or_else(|| format!("no lesson for {id}"))?;
+        let ideas = idea::line_ideas(&uci)?;
+        let side = if o.main.side == Side::White { "white" } else { "black" };
+        Ok(Lesson { side, uci, ideas })
+    })
+    .await
 }
 
 /// A learned line for the Train list: with its opening's name, and whether it is that opening's

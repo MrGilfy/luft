@@ -24,7 +24,9 @@ const server = await createServer({
 const { sentences, summary } = await server.ssrLoadModule("/src/lib/explain.ts");
 const { voiceGame, closingLine, gameNumbers } = await server.ssrLoadModule("/src/lib/coach.ts");
 await server.close();
-const burl = input.voice === "burl";
+/** The coach whose voice the report uses, if any (`--voice burl|mila`). */
+const coach = input.voice === "burl" || input.voice === "mila" ? input.voice : null;
+const coachName = coach ? coach[0].toUpperCase() + coach.slice(1) : "";
 
 const PROBLEMS = ["inaccuracy", "mistake", "miss", "blunder"];
 
@@ -44,25 +46,31 @@ function lineMd(line) {
 
 /** A sentence as Markdown: the key move bold. */
 const sentenceMd = (s) =>
-  (s.unsure ? "_(less certain)_ " : "") + s.segments.map((seg) => ("text" in seg ? seg.text : seg.key ? `**${seg.san}**` : seg.san)).join("");
+  (s.unsure ? "_(less certain)_ " : "") + s.segments.map((seg) => ("text" in seg ? (seg.term ? `_${seg.text}_` : seg.text) : seg.key || seg.better ? `**${seg.san}**` : seg.san)).join("");
 
-let md = `# Move explanations${burl ? " (Burl's voice)" : ""}\n\nThe sentences are the app's own (src/lib/explain.ts${burl ? ", in Burl's voice: src/lib/coach.ts" : ""}); under each, the line its moves belong to.\n\n`;
+let md = `# Move explanations${coach ? ` (${coachName}'s voice)` : ""}\n\nThe sentences are the app's own (src/lib/explain.ts${coach ? `, in ${coachName}'s voice: src/lib/coach.ts` : ""}); under each, the line its moves belong to.${coach === "mila" ? " Terms in italics; the boxes she shows below the sentences follow as \"box\"." : ""}\n\n`;
 for (const game of input.games) {
   md += `## ${game.title}\n\n`;
   if (game.url) md += `${game.url}\n\n`;
   if (!game.moves.length) md += "No brilliant or great moves, inaccuracies, mistakes, misses or blunders.\n";
-  // Burl through the whole game in order: the order fixes his variants, as in the review.
-  const voiced = burl && game.rated ? voiceGame(game.id, game.userColor, game.rated, (ply) => game.moves.find((x) => x.ply === ply)?.facts ?? []) : null;
+  // The coach through the whole game in order: the order fixes the variants, as in the review.
+  const voiced = coach && game.rated
+    ? voiceGame(game.id, game.userColor, game.rated, (ply) => game.moves.find((x) => x.ply === ply)?.facts ?? [], {
+        coach,
+        better: (ply) => game.moves.find((x) => x.ply === ply)?.best ?? null,
+      })
+    : null;
   if (voiced) {
     const mine = game.players.find((p) => p.color === game.userColor);
-    const closing = closingLine(game.id, gameNumbers(game.userColor, game.rated, mine?.accuracy ?? null, game.result));
-    md += closing ? `> Burl: ${closing}\n\n` : "> Burl keeps quiet: your side in this game is unknown, so the standard tone is used.\n\n";
+    const closing = closingLine(game.id, gameNumbers(game.userColor, game.rated, mine?.accuracy ?? null, game.result), coach);
+    md += closing ? `> ${coachName}: ${closing}\n\n` : `> ${coachName} keeps quiet: your side in this game is unknown, so the standard tone is used.\n\n`;
   }
   for (const mv of game.moves) {
     const said = voiced?.said.get(mv.ply) ?? sentences(mv.facts, mv.mover, mv.class);
     const short = summary(mv.facts, mv.mover, mv.class);
     let text = said.map(sentenceMd).join(" ");
-    if (PROBLEMS.includes(mv.class) && mv.best) text += ` Better was ${mv.best}.`;
+    // Mila says the better move herself (or leaves it out where her sentence already names it).
+    if (PROBLEMS.includes(mv.class) && mv.best && voiced?.coach !== "mila") text += ` Better was ${mv.best}.`;
     md += `- **${mv.label}** ${mv.className} (${mv.whose})${short ? ` · _${short}_` : ""}: ${text}\n`;
     const shown = new Set();
     for (const s of said) {
@@ -71,6 +79,7 @@ for (const game of input.games) {
       if (!shown.has(l)) md += `  - line: ${l}\n`;
       shown.add(l);
     }
+    for (const n of voiced?.notes.get(mv.ply) ?? []) md += `  - box: **${n.name}**: ${n.note}\n`;
     if (input.facts) md += `  - evaluation (White's side): ${mv.evalBefore} → ${mv.evalAfter}\n  - facts: \`${JSON.stringify(mv.facts)}\`\n`;
     if (input.lines) {
       md += `  - fen: \`${mv.fen}\`\n`;
@@ -78,7 +87,7 @@ for (const game of input.games) {
     }
   }
   if (voiced?.quiet.size) {
-    md += "\nBurl after your good moves:\n";
+    md += `\n${coachName} after your good moves:\n`;
     for (const [ply, word] of voiced.quiet) md += `- ${number(ply).trim()} (${game.rated[ply - 1]?.class}): ${word}\n`;
   }
   md += "\n";

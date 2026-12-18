@@ -95,6 +95,22 @@ impl AppPaths {
         self.data_dir.join("lichess-tablebase.ndjson")
     }
 
+    /// The opening explorer's tree (zstd-compressed, as downloaded), a file of its own so it
+    /// can be removed and fetched again without touching your data.
+    pub fn explorer_file(&self) -> PathBuf {
+        self.data_dir.join("opening-explorer.bin.zst")
+    }
+
+    /// The explorer file while it arrives; it replaces the old one once its checksum is right.
+    pub fn explorer_download(&self) -> PathBuf {
+        self.data_dir.join("opening-explorer.bin.zst.part")
+    }
+
+    /// The description (version, size, SHA-256) the installed explorer file came with.
+    pub fn explorer_manifest(&self) -> PathBuf {
+        self.data_dir.join("opening-explorer.json")
+    }
+
     /// The downloaded puzzle file while it arrives (deleted after the import).
     pub fn lichess_puzzles_download(&self) -> PathBuf {
         self.data_dir.join("lichess_db_puzzle.csv.zst.part")

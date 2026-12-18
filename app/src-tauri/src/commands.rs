@@ -133,3 +133,15 @@ pub fn play_reload(app: AppHandle) {
 pub fn play_home(app: AppHandle) {
     play::on_main(&app, play::go_home);
 }
+
+/// Full screen for the window (only Play offers it).
+#[tauri::command]
+pub fn play_fullscreen(app: AppHandle, on: bool) {
+    play::on_main(&app, move || play::set_fullscreen(on));
+}
+
+/// The keyboard back to the page after a click on the play bar.
+#[tauri::command]
+pub fn play_focus(app: AppHandle) {
+    play::on_main(&app, play::refocus);
+}

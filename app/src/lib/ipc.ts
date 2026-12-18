@@ -3,16 +3,27 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import type { MoveIdea } from "./lesson";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 
 export type Platform = "chesscom" | "lichess";
+/** An opening lesson (docs/opening-lessons-plan.md). */
+export interface Lesson {
+  side: Side;
+  uci: string[];
+  ideas: MoveIdea[];
+}
+
+/** Play's keys: Ctrl+Shift+F, F11, and Esc in full screen. */
+export type Shortcut = "toggle-sidebar" | "toggle-fullscreen" | "leave-fullscreen";
+
 export type StartScreen = "play-chesscom" | "play-lichess" | "last";
 export type Theme = "system" | "light" | "dark";
 
 /** The voice of the review's explanations. */
-export type Voice = "standard" | "burl";
+export type Voice = "standard" | "burl" | "mila";
 
 export interface Settings {
   onboarded: boolean;
@@ -55,9 +66,12 @@ export interface Settings {
   openings: {
     /** After a learned line, 5 moves against Stockfish. */
     play_on: boolean;
+    /** The explorer's rating band; `null` until asked (the first time it has data). */
+    explorer_band: ExplorerBand | null;
+    explorer_speed: ExplorerSpeed;
   };
   review: {
-    /** Who speaks in the explanations: the standard tone or Burl. */
+    /** Who speaks in the explanations: no coach (the standard sentences), Burl or Mila. */
     voice: Voice;
   };
   endgames: {
@@ -335,9 +349,27 @@ export interface TimeTab {
   decided_moves: number;
 }
 
+/** The sources and time classes there are games for, and whether some are against computers. */
+/** The user's rating in one pool (platform and time control), see `games_rating_lines`. */
+export interface RatingLine {
+  source: Source;
+  time_class: TimeClass;
+  games: number;
+  /** Of the last 60 rated games, how many are in this pool. */
+  recent: number;
+  /** The last 20: played at, rating after the game, outcome; oldest first. */
+  points: [number, number, Outcome | null][];
+}
+
+export interface FilterOptions {
+  sources: Source[];
+  time_classes: TimeClass[];
+  computers: boolean;
+}
+
 export interface InsightsPayload {
   report: InsightsReport;
-  options: { sources: Source[]; time_classes: TimeClass[]; computers: boolean };
+  options: FilterOptions;
   /** Half-moves of the games without a current analysis. */
   rest_plies: number;
   /** Measured time per half-move of a first analysis (null before any). */
@@ -622,6 +654,39 @@ export interface LichessDbStatus {
   /** Bytes of a stopped download on disk. */
   partial: number;
 }
+
+/** The opening explorer (docs/opening-explorer-plan.md): Lichess players' rating band (the mean
+ *  of both players' ratings) and time control. */
+export type ExplorerBand = "under-1000" | "1000-1400" | "1400-1800" | "1800-2200" | "2200-up";
+export type ExplorerSpeed = "blitz" | "rapid";
+
+/** The explorer's data on disk and its download. */
+export interface ExplorerStatus {
+  phase: "idle" | "checking" | "downloading" | "paused" | "verifying" | "failed";
+  downloaded: number;
+  total: number | null;
+  error: string | null;
+  installed: { month: string; games: number; bytes: number; note: string | null; newer: boolean; damaged: string | null } | null;
+  /** What "Check for new data" found (this session only). */
+  remote: { month: string; size: number; newer_data: boolean; needs_update: boolean } | null;
+  checked_at: number | null;
+  partial: number;
+}
+
+/** A move from a position: its White wins, draws and Black wins. */
+export interface ExplorerRow {
+  uci: string;
+  san: string;
+  white: number;
+  draws: number;
+  black: number;
+}
+
+export type ExplorerAnswer =
+  | { state: "missing" | "newer" | "paused" }
+  | { state: "damaged"; error: string }
+  | { state: "few"; month: string }
+  | { state: "moves"; month: string; total: number; fallback: boolean; moves: ExplorerRow[]; note: string | null };
 
 export interface PuzzleProgress {
   step: number;
@@ -1141,6 +1206,9 @@ export const ipc = {
   gamesList: (filter: GameFilter, after: Cursor | null, limit: number) =>
     call<GamePage>("games_list", { filter, after, limit }),
   gamesSummary: (filter: GameFilter) => call<Summary>("games_summary", { filter }),
+  /** What the game list's filters offer (the sources and time classes there are games for). */
+  gamesOptions: () => call<FilterOptions>("games_options"),
+  gamesRatingLines: (filter: GameFilter) => call<RatingLine[]>("games_rating_lines", { filter }),
   gameDetail: (id: number) => call<GameDetail | null>("game_detail", { id }),
   /** Loads the game in its platform's play view; resolves to that platform. */
   gameOpen: (id: number) => call<Platform>("game_open", { id }),
@@ -1199,6 +1267,15 @@ export const ipc = {
   /** `force`: now; else only when the last check is 30 days old. Never downloads. */
   lichessDbCheck: (force: boolean) => call<void>("lichess_db_check", { force }),
   onLichessDbStatus: (handler: (s: LichessDbStatus) => void) => on<LichessDbStatus>("lichess-db-status", handler),
+  explorerStatus: () => call<ExplorerStatus>("explorer_status"),
+  /** Asks for the newest data's description; never downloads. Only on request. */
+  explorerCheck: () => call<void>("explorer_check"),
+  explorerDownload: () => call<void>("explorer_download"),
+  explorerStop: () => call<void>("explorer_stop"),
+  explorerRemove: () => call<void>("explorer_remove"),
+  onExplorerStatus: (handler: (s: ExplorerStatus) => void) => on<ExplorerStatus>("explorer-status", handler),
+  /** The moves played from a position; all ratings where the band has too few games. */
+  explorerLookup: (fen: string, speed: ExplorerSpeed, band: ExplorerBand) => call<ExplorerAnswer>("explorer_lookup", { fen, speed, band }),
   endgameTablesStatus: () => call<EndgameTablesStatus>("endgame_tables_status"),
   /** `pack`: the tables the built-in drills need; `full`: every table with up to 5 pieces. */
   endgameTablesDownload: (set: "pack" | "full") => call<void>("endgame_tables_download", { set }),
@@ -1222,6 +1299,8 @@ export const ipc = {
   libraryCards: () => call<OpeningCard[]>("library_cards"),
   librarySearch: (query: string, side: Side) => call<LibrarySearch>("library_search", { query, side }),
   libraryOpening: (id: string) => call<Opening>("library_opening", { id }),
+  /** A library opening's lesson: the line, the side it is learned as, what each move does. */
+  openingLesson: (id: string) => call<Lesson>("opening_lesson", { id }),
   learnedLines: () => call<LearnedLine[]>("learned_lines"),
   /** Learn this: the line goes on your list, due now; the same line again keeps its progress. */
   learnLine: (line: NewLine) => call<LearnedLine>("learn_line", { line }),
@@ -1246,7 +1325,14 @@ export const ipc = {
   playBack: () => call<void>("play_back"),
   playReload: () => call<void>("play_reload"),
   playHome: () => call<void>("play_home"),
+  playFullscreen: (on: boolean) => call<void>("play_fullscreen", { on }),
+  /** The keyboard back to the page after a click on the play bar. */
+  playFocus: () => call<void>("play_focus"),
 
   onDownload: (handler: (e: DownloadEvent) => void) => on<DownloadEvent>("play-download", handler),
   onExternal: (handler: (e: ExternalEvent) => void) => on<ExternalEvent>("play-external", handler),
+  /** Play's keys, caught natively before the page sees them (src-tauri/src/shortcuts.rs). */
+  onShortcut: (handler: (s: Shortcut) => void) => on<Shortcut>("shortcut", handler),
+  /** The window entered or left full screen (also through the window manager). */
+  onWindowFullscreen: (handler: (on: boolean) => void) => on<boolean>("window-fullscreen", handler),
 };

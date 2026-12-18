@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { closingLine, GameVoice, gameNumbers, hash, HUNCHES, quietWords, voiceGame, type GameNumbers, type RatedMove } from "./coach";
+import { closingLine, GameVoice, gameNumbers, hash, HUNCHES, NOTES_PER_MOVE, quietWords, TERM_IDS, voiceGame, type GameNumbers, type RatedMove } from "./coach";
 import { sentences, type Segment } from "./explain";
 import { en } from "./i18n/en";
 import { fmt } from "./i18n";
@@ -8,7 +8,7 @@ import type { Fact, FactLine, MoveClassId, PieceAt } from "./ipc";
 const to = (san: string) => [...san.matchAll(/[a-h][1-8]/g)].at(-1)?.[0] ?? "a2";
 const line = (san: string[], key: number, motif: number | null = null, from_ply = 22): FactLine => ({ from_ply, san, uci: san.map((x) => "a1" + to(x)), key, motif });
 const p = (piece: PieceAt["piece"], square: string, color: PieceAt["color"] = "black"): PieceAt => ({ piece, square, color });
-const text = (segments: Segment[]) => segments.map((s) => ("text" in s ? s.text : s.key ? `[*${s.san}*]` : `[${s.san}]`)).join("");
+const text = (segments: Segment[]) => segments.map((s) => ("text" in s ? s.text : "better" in s ? `{${s.san}}` : s.key ? `[*${s.san}*]` : `[${s.san}]`)).join("");
 const moves = (segments: Segment[]) => segments.flatMap((s) => ("move" in s ? [`${s.move}:${s.san}:${s.key}`] : []));
 
 /** The white knight on c3 left hanging: Bxc3 takes it. */
@@ -286,5 +286,121 @@ describe("Burl's closing line", () => {
     expect(gameNumbers("black", ms, 60, "1-0")?.result).toBe("loss");
     expect(gameNumbers("black", ms, 60, "1/2-1/2")?.result).toBe("draw");
     expect(gameNumbers(null, ms, 60, "1-0")).toBeNull();
+  });
+});
+
+describe("Mila's templates", () => {
+  const mila = en.coaches.mila;
+  const standard = en.explain as unknown as Tree;
+  const all = (["you", "them"] as const).flatMap((who) => keys(mila[who] as unknown as Tree).flatMap((key) => (at(mila[who] as unknown as Tree, key) as readonly string[]).map((l) => ({ who, key, l }))));
+  const lines = [...all.map((x) => x.l), ...mila.quiet, ...Object.values(mila.closing).flat(), ...mila.better.you, ...mila.better.them];
+
+  it("replace a standard template with exactly its placeholders, for every sentence on both sides", () => {
+    for (const { who, key, l } of all) {
+      const std = at(standard, key);
+      expect(typeof std, `${who}.${key}: no standard template`).toBe("string");
+      expect([...SENTENCES, ...CLAUSES], `${who}.${key}: not a whole sentence`).toContain(key);
+      if (CLAUSES.includes(key)) expect(l, `${who}.${key}: a clause`).toMatch(/^[a-z].*[^.]$/);
+      expect(placeholders(l), `${who}.${key}: ${l}`).toEqual(placeholders(std as string));
+    }
+    for (const who of ["you", "them"] as const) {
+      const missing = SENTENCES.filter((k) => !(at(mila[who] as unknown as Tree, k) as readonly string[] | undefined)?.length);
+      expect(missing, who).toEqual([]);
+    }
+    for (const l of [...mila.better.you, ...mila.better.them]) expect(placeholders(l)).toEqual(["{better}"]);
+  });
+
+  it("are one short sentence each: no second sentence, no exclamation mark, no move of their own", () => {
+    for (const l of lines) {
+      const bare = l.replace(/\{\w+(\|[^}]*)?\}/g, "X");
+      expect(bare, l).not.toMatch(/[.?!] \S/);
+      expect(l, l).not.toContain("!");
+      expect(bare.split(/\s+/).length, l).toBeLessThanOrEqual(22);
+      expect(bare, l).not.toMatch(/\b[a-h][1-8]\b/);
+      expect(l, l).not.toMatch(/(^|[.?] )\{/);
+    }
+  });
+
+  it("have a box for every term, and no term explained in the sentences themselves", () => {
+    expect(Object.keys(mila.terms).sort()).toEqual([...TERM_IDS].sort());
+    for (const l of lines) expect(l, l).not.toMatch(/\bmeans\b/);
+  });
+});
+
+describe("Mila's voice", () => {
+  const blunder = (ply: number, color: "white" | "black" = "white"): RatedMove => ({ ply, color, class: "blunder" });
+  const said = (v: ReturnType<typeof voiceGame>, ply: number) => v.said.get(ply)!.map((s) => text(s.segments)).join(" ");
+
+  it("says the better move as a button after a mistake, yours and your opponent's", () => {
+    const v = voiceGame(3, "white", [blunder(5), blunder(6, "black")], () => [hanging], { coach: "mila", better: (ply) => (ply === 5 ? "Nd5" : "Qe2") });
+    const mine = v.said.get(5)!;
+    expect(mine.at(-1)!.segments.some((s) => "better" in s && s.san === "Nd5")).toBe(true);
+    expect(en.coaches.mila.better.you.map((l) => l.replace("{better}", "{Nd5}"))).toContain(text(mine.at(-1)!.segments));
+    expect(said(v, 6)).toContain("Better for your opponent was {Qe2}.");
+    expect(mine.every((s) => s.coach)).toBe(true);
+  });
+
+  it("does not say the better move twice when her sentence already names it, nor after a good move", () => {
+    const missed: Fact = { kind: "missedMaterial", amount: 3, trade: null, piece: p("knight", "c3", "white"), motif: { kind: "hanging", piece: p("knight", "c3", "white"), by: p("bishop", "b4"), defended: false, moved: false }, line: line(["Bxc3"], 0) };
+    const v = voiceGame(3, "black", [{ ply: 6, color: "black", class: "miss" }], () => [missed], { coach: "mila", better: () => "Bxc3" });
+    expect(v.said.get(6)!.some((s) => s.segments.some((seg) => "better" in seg))).toBe(false);
+    const good = voiceGame(3, "white", [{ ply: 5, color: "white", class: "great" }], () => [hanging], { coach: "mila", better: () => "Nd5" });
+    expect([...good.said.values()].flat().some((s) => s.segments.some((seg) => "better" in seg))).toBe(false);
+  });
+
+  it("says at most three sentences a move, the better move included", () => {
+    const swing: Fact = { kind: "evalSwing", best: { kind: "cp", value: 30 }, played: { kind: "cp", value: -540 } };
+    const pos: Fact = { kind: "positional", side: "white", hints: [{ kind: "isolatedPawn", file: "d" }] };
+    const ms = Array.from({ length: 10 }, (_, i) => blunder(i + 1, i % 2 ? "black" : "white"));
+    for (let game = 1; game <= 20; game++) {
+      const v = voiceGame(game, "white", ms, () => [hanging, swing, pos], { coach: "mila", better: () => "Nd5" });
+      for (const x of ms) expect(v.said.get(x.ply)!.length).toBeLessThanOrEqual(3);
+      // The fact itself always comes first.
+      for (const x of ms) expect(v.said.get(x.ply)![0].segments.some((s) => "move" in s)).toBe(true);
+    }
+  });
+
+  it("says at most one less certain remark a game, where it fits", () => {
+    const swing: Fact = { kind: "evalSwing", best: { kind: "cp", value: 30 }, played: { kind: "cp", value: -120 } };
+    const pos: Fact = { kind: "positional", side: "white", hints: [{ kind: "doubledPawns", file: "c", isolated: false }] };
+    const ms = Array.from({ length: 12 }, (_, i) => ({ ply: i + 1, color: (i % 2 ? "black" : "white") as "white" | "black", class: "mistake" as const }));
+    for (let game = 1; game <= 20; game++) {
+      const v = voiceGame(game, "white", ms, () => [swing, pos], { coach: "mila", better: () => "Nd5" });
+      expect([...v.said.values()].filter((s) => s.some((x) => x.unsure)).length).toBe(1);
+    }
+  });
+
+  it("explains each term once a game, at most two a move, and marks the term in the sentence", () => {
+    const fork: Fact = {
+      kind: "losesMaterial", amount: 5, trade: { won: [p("rook", "a8", "white")], gave: [] }, piece: p("rook", "a8", "white"), already: false, line: line(["Nc7+", "Kd1", "Nxa8"], 2, 0),
+      motif: { kind: "fork", by: p("knight", "c7"), targets: [p("king", "e8", "white"), p("rook", "a8", "white")], check: true },
+    };
+    const ms = [blunder(5), blunder(9), blunder(13)];
+    const v = voiceGame(8, "white", ms, (ply) => (ply === 9 ? [fork] : [hanging]), { coach: "mila", better: () => "Nd5" });
+    expect(v.notes.get(5)!.map((n) => n.term)).toEqual(["hanging"]);
+    expect(v.notes.get(9)!.map((n) => n.term)).toEqual(["fork"]);
+    // Hanging again at move 13: underlined, no second box.
+    expect(v.notes.has(13)).toBe(false);
+    expect(v.said.get(13)![0].segments.some((s) => "term" in s && s.term === "hanging")).toBe(true);
+    for (const notes of v.notes.values()) expect(notes.length).toBeLessThanOrEqual(NOTES_PER_MOVE);
+    expect(v.notes.get(5)![0].note).toBe(en.coaches.mila.terms.hanging.note);
+  });
+
+  it("keeps the standard tone when your side is unknown, and Burl stays as he was", () => {
+    const v = voiceGame(3, null, [blunder(5)], () => [hanging], { coach: "mila", better: () => "Nd5" });
+    expect(text(v.said.get(5)![0].segments)).toBe("This leaves the knight on c3 hanging: [*Bxc3*] takes it.");
+    expect(v.said.get(5)!.length).toBe(1);
+    expect(v.notes.size).toBe(0);
+    const burl = voiceGame(3, "white", [blunder(5)], () => [hanging], { better: () => "Nd5" });
+    expect(burl.coach).toBe("burl");
+    expect(burl.said.get(5)!.some((s) => s.segments.some((seg) => "better" in seg || ("term" in seg && seg.term)))).toBe(false);
+    expect(burl.notes.size).toBe(0);
+  });
+
+  it("has her own rare words and closing lines", () => {
+    const good = Array.from({ length: 30 }, (_, i) => ({ ply: 2 * i + 1, color: "white" as const, class: "best" as const }));
+    for (const w of quietWords(4, good, "mila").values()) expect(en.coaches.mila.quiet).toContain(w);
+    const n: GameNumbers = { blunders: 3, mistakes: 0, misses: 0, theirBlunders: 0, accuracy: 60, result: "loss" };
+    expect(closingLine(1, n, "mila")).toBe(fmt(en.coaches.mila.closing.blunders[0], { n: 3 }));
   });
 });

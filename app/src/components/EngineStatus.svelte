@@ -1,11 +1,15 @@
 <script lang="ts">
   // Which engine is used and whether it answers via UCI; choose a file or search again.
+  // `compact` (the setup's last step): a found engine is one line with "Change"; the path and the
+  // buttons show after it, or right away when no engine answers.
   import { engine } from "../lib/engine.svelte";
   import FilePath from "./FilePath.svelte";
   import { fmt, m } from "../lib/i18n";
   import { ipc, type EngineError, type EngineErrorKind } from "../lib/ipc";
   import { settings } from "../lib/settings.svelte";
 
+  let { compact = false }: { compact?: boolean } = $props();
+  let changing = $state(false);
   const chosen = $derived(settings.value.engine.path !== null);
   const status = $derived(engine.status);
   let pickError = $state<string | null>(null);
@@ -46,8 +50,9 @@
     <p class="status found">
       <span class="name status-ok">{status.info.name}</span>
       <span class="cat">{chosen ? m.engine.chosen : m.engine.auto}</span>
+      {#if compact && !changing}<button class="btn sm ghost change" onclick={() => (changing = true)}>{m.engine.change}</button>{/if}
     </p>
-    <p class="path"><FilePath path={status.info.path} /></p>
+    {#if !compact || changing}<p class="path"><FilePath path={status.info.path} /></p>{/if}
   {:else if status.error.kind === "not-found" && !chosen}
     <!-- Not an error on a first start: say what is missing, what needs it and what works without. -->
     <p class="status">{m.engine.notFound[engine.install]}</p>
@@ -57,12 +62,14 @@
     {#if settings.value.engine.path}<p class="path"><FilePath path={settings.value.engine.path} /></p>{/if}
   {/if}
 
+  {#if !compact || changing || status.state !== "ok"}
   <div class="actions">
     <button class="btn sm" onclick={choose}>{m.engine.choose}</button>
     <button class="btn sm ghost" onclick={searchAgain} disabled={status.state === "checking"}>
       {chosen ? m.engine.useAutomatic : m.engine.searchAgain}
     </button>
   </div>
+  {/if}
   {#if pickError}<p class="status-error pick" role="alert">{pickError}</p>{/if}
 </div>
 
@@ -91,6 +98,9 @@
   }
   .name {
     font-weight: var(--weight-bold);
+  }
+  .change {
+    margin-left: auto;
   }
   .muted {
     color: var(--muted);

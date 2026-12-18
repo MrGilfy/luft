@@ -53,6 +53,8 @@ struct State {
     active: Option<Platform>,
     /// The UI shows the play screen.
     visible: bool,
+    /// The window is in full screen (only ever from Play).
+    fullscreen: bool,
     bounds: Option<Bounds>,
 }
 
@@ -119,6 +121,7 @@ pub fn init(app: AppHandle, window: &Window, paths: AppPaths) -> Result<(), Box<
         slots: HashMap::new(),
         active: None,
         visible: false,
+        fullscreen: false,
         bounds: None,
     }));
     Ok(())
@@ -190,6 +193,39 @@ fn focus(state: &State) {
             }
         }
     }
+}
+
+/// Gives the keyboard back to the page after a click on the play bar (our UI took the focus).
+pub fn refocus() {
+    with_state(|state| focus(state));
+}
+
+/// Full screen for the window, from Play only (the UI hides the sidebar with it). Only the
+/// window changes; the page follows through the area's new bounds like on any resize.
+pub fn set_fullscreen(on: bool) {
+    with_state(|state| {
+        state.fullscreen = on;
+        match state.app.get_window("main") {
+            Some(window) => {
+                if let Err(err) = window.set_fullscreen(on) {
+                    eprintln!("[play] could not change full screen: {err}");
+                }
+            }
+            None => eprintln!("[play] no main window"),
+        }
+        focus(state);
+    });
+}
+
+/// What the app's own keys may do now (see `crate::shortcuts`): they are taken only while the
+/// play screen is shown, and Esc only in full screen. Main thread only.
+pub fn keys() -> (bool, bool) {
+    STATE.with_borrow(|state| state.as_ref().map_or((false, false), |s| (s.visible, s.visible && s.fullscreen)))
+}
+
+/// The window left or entered full screen by itself (the window manager): keep the flag true.
+pub fn fullscreen_changed(on: bool) {
+    with_state(|state| state.fullscreen = on);
 }
 
 pub fn set_bounds(bounds: Bounds) {

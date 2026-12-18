@@ -7,7 +7,7 @@ use luft_core::{
     explain::{MoveFacts, explain_game},
     game::Source,
 };
-use luft_store::{Cursor, GameDetail, GameFilter, GamePage, Store, StoredReview, Summary};
+use luft_store::{Cursor, GameDetail, GameFilter, GamePage, InsightOptions, RatingLine, Store, StoredReview, Summary};
 use tauri::{AppHandle, Manager, State};
 
 use crate::{
@@ -44,6 +44,19 @@ pub async fn games_list(app: AppHandle, filter: GameFilter, after: Option<Cursor
 #[tauri::command]
 pub async fn games_summary(app: AppHandle, filter: GameFilter) -> CmdResult<Summary> {
     with_store(app, move |store| store.summary(&filter)).await
+}
+
+/// The rating line above the game list: every rating pool within the filter's platforms and
+/// time controls, played most lately first.
+#[tauri::command]
+pub async fn games_rating_lines(app: AppHandle, filter: GameFilter) -> CmdResult<Vec<RatingLine>> {
+    with_store(app, move |store| store.rating_lines(&filter)).await
+}
+
+/// What the game list's filters offer: the sources and time classes there are games for.
+#[tauri::command]
+pub async fn games_options(app: AppHandle) -> CmdResult<InsightOptions> {
+    with_store(app, move |store| store.filter_options(false)).await
 }
 
 #[tauri::command]

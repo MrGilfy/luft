@@ -88,6 +88,9 @@ const DIFFICULTY_KEY = "luft.puzzles.difficulty";
 const MODE_KEY = "luft.puzzles.mode";
 const SET_THEME_KEY = "luft.puzzles.setTheme";
 const CATEGORY_KEY = "luft.puzzles.category";
+const LAST_RUN_KEY = "luft.puzzles.lastRun";
+const SETTINGS_OPEN_KEY = "luft.puzzles.settingsOpen";
+const RUN_MODES: RunMode[] = ["clock3", "clock5", "lives"];
 
 /** The switch at the top of the Puzzles panel: puzzles, or endgame drills. */
 export type Category = "puzzles" | "endgames";
@@ -357,6 +360,14 @@ class PuzzleStore {
   category = $state<Category>(devCategory() ?? loadJson(CATEGORY_KEY, "puzzles" as Category, (v) => v === "puzzles" || v === "endgames"));
   /** Practice or a run, remembered. */
   mode = $state<Mode>(loadJson(MODE_KEY, "practice" as Mode, (v) => MODES.includes(v as Mode)));
+  /** The run last chosen: "Run" in the settings starts there. */
+  lastRun = $state<RunMode>(loadJson(LAST_RUN_KEY, "clock3" as RunMode, (v) => RUN_MODES.includes(v as RunMode)));
+  /** The settings are unfolded (in place of the task); remembered. */
+  settingsOpen = $state<boolean>(
+    // Design checks in a plain browser: `&settings` opens them.
+    (!inApp && import.meta.env.DEV && typeof location !== "undefined" && new URLSearchParams(location.search).has("settings")) ||
+      loadJson(SETTINGS_OPEN_KEY, false, (v) => typeof v === "boolean"),
+  );
   run = $state<Run | null>(null);
   /** The theme of the next theme set, remembered. */
   setTheme = $state<string>(loadJson(SET_THEME_KEY, "fork", (v) => typeof v === "string" && v.length > 0));
@@ -508,6 +519,23 @@ class PuzzleStore {
     if (!this.current || !matches(this.current, next) || this.finished) void this.next();
   }
 
+  /** Folds or unfolds the settings. */
+  toggleSettings(open = !this.settingsOpen) {
+    this.settingsOpen = open;
+    save(SETTINGS_OPEN_KEY, open);
+  }
+
+  /** Sets the sources at once (the choice row); none means both. */
+  setSources(list: Source[]) {
+    const next: Source[] = list.length ? list : ["game", "lichess"];
+    if (next.length === this.sources.length && next.every((s) => this.sources.includes(s))) return;
+    this.sources = next;
+    save(SOURCES_KEY, next);
+    this.lichessNone = false;
+    if (this.lichessOn && !this.rating) void this.loadRating();
+    if (!this.current || !this.sources.includes(this.current.source) || this.finished) void this.next();
+  }
+
   /** Turns a source on or off; at least one stays on. */
   toggleSource(source: Source) {
     const on = this.sources.includes(source);
@@ -601,6 +629,10 @@ class PuzzleStore {
     if (this.running || this.inSet) void this.endRun();
     this.mode = mode;
     save(MODE_KEY, mode);
+    if (RUN_MODES.includes(mode as RunMode)) {
+      this.lastRun = mode as RunMode;
+      save(LAST_RUN_KEY, mode);
+    }
     this.clearTimers();
     if (mode === "practice") {
       this.run = null;

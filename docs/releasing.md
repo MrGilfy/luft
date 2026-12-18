@@ -52,6 +52,133 @@ NSIS), `Luft-setup-x64.exe` (added to the release afterwards, with `SHA256SUMS` 
 `SHA256SUMS`. AUR `luft 0.1.0-1` with the archive's sha256 `9b1dfa09…5340` (in
 `packaging/aur/`). Flathub: not submitted yet.
 
+### 0.2.0 (prepared 2026-12-18)
+
+Built on a second machine (owner, 2026-12-18), with the tools set up there apart from the
+system's Rust:
+
+- A Rust toolchain of its own (1.100.1, with the target `x86_64-pc-windows-msvc`) and
+  `cargo-xwin` 0.25.0 under `~/.local/share/luft-release/` (rustup with `--no-modify-path`, so
+  the system's `rust` package stays in use everywhere else).
+- NSIS 3.13 built **once, from one source** (`nsis-3.13-src.tar.bz2`, the AUR's sha256 and its
+  patch `a96303e`): `makensis` with the x86 stubs, plugins, UIs and Modern UI from the same scons
+  run, the AUR's settings, into its own prefix, so no stubs are laid over another build:
+
+  ```sh
+  scons VERSION=3.13 PREFIX=$PREFIX PREFIX_CONF=$PREFIX/etc \
+    "SKIPUTILS=Library/RegTool,MakeLangId,Makensisw,NSIS Menu,SubStart,VPatch/Source/GenPat,zip2exe" \
+    SKIPDOC=all STRIP_CP=false TARGET_ARCH=x86 NSIS_MAX_STRLEN=8192 NSIS_CONFIG_LOG=yes install
+  ```
+
+  `SKIPMISC` must stay empty and `UIs` must be built: Tauri's script needs `Modern UI 2`, the
+  language files and `Contrib/UIs/modern.exe` (with `SKIPMISC=all SKIPUTILS=all`, as when only the
+  stubs were built for 0.1.0, makensis stops at `MUI2.nsh`). Needs `scons` and `mingw-w64-gcc`.
+- `flatpak-builder` and, for the user, `org.gnome.Sdk//51` with the `rust-stable` and `node24`
+  extensions (26.08).
+- One local file to source before a release build (not in the repository; it sets
+  `RUSTUP_HOME`, `CARGO_HOME`, `PATH` and `XWIN_ACCEPT_LICENSE`, then sources
+  `packaging/release-env.sh`).
+
+Checked with Wine (offline, separate prefix, a WebView2 entry in its registry so the
+bootstrapper is skipped): the silent install writes every file, `stockfish.exe` identical, and
+the silent uninstall removes `%LOCALAPPDATA%\Luft`. A friend tests the installer on Windows before
+the release (not a VM); the rule 2 self-test was not repeated: the play views' code and the
+WebView crates (wry 0.39.1, webview2-com 0.58.2) are as in 0.1.0.
+
+## The opening explorer's data (release `explorer-data`)
+
+The explorer's tree is not part of a Luft release: it hangs on a release of its own in the public
+repository, tag **`explorer-data`**, so the data can be improved without a new version of Luft
+(owner, 2026-12-18). Two files, always these names (the app asks for them at
+`https://github.com/MrGilfy/luft/releases/download/explorer-data/`):
+
+| File | What |
+| --- | --- |
+| `opening-explorer.json` | The manifest: `format`, `month`, `file`, `size`, `sha256`, `games`, `positions`. |
+| `opening-explorer.bin.zst` | The tree (`luft_core::explorer`, zstd), about 20 MB for a month (an estimate until the first real build; see docs/opening-explorer-plan.md). |
+
+The app fetches the manifest only on "Download" and "Check for new data" (Settings → Openings),
+never on its own; it downloads the tree only when you click, checks its size and SHA-256 against
+the manifest, reads it once and only then replaces the old file. A tree whose format is newer than
+the app's (`FORMAT` in `crates/core/src/explorer.rs`) is turned down: the manifest says so before
+the download ("needs a newer version of Luft"), and a file already on disk is kept but not used.
+
+**Build it** (31 GB streamed: about 6 hours on a fast line; where Lichess sends only about 1 MB/s, 9 to 11 hours; the first full month, November 2026, was built that way on 2026-12-18/19 as a `systemd-run --user` service with a sleep inhibitor):
+
+1. Take the newest complete month from `https://database.lichess.org/` (standard, rated; the
+   month's file appears in the first days of the next month).
+2. Stream it through the tool, nothing lands on disk but the result (about 31 GB downloaded; the
+   counting runs at about 55,000 games a second on one core, so about half an hour for a month;
+   memory up to about 10 GB):
+
+   ```sh
+   cargo build --release -p explorer-build
+   curl -sL https://database.lichess.org/standard/lichess_db_standard_rated_YYYY-MM.pgn.zst \
+     | zstd -dc | target/release/explorer-build --month YYYY-MM --out dist/explorer
+   ```
+
+   Defaults: a position from 100 games in a slice (`--min-games`), a move from 5 games and 1 % of
+   its position, the first 15 moves, lossy counting in buckets of 5 million games (a move's count
+   is at most one game per bucket short, so at most about 12 for a month). With the file already
+   downloaded: `--input lichess_db_standard_rated_YYYY-MM.pgn.zst`.
+3. Look at the result: the tool prints positions and size; `dist/explorer/opening-explorer.json`
+   holds month, size and checksum. Try it in the app before publishing, with a throwaway profile
+   and a local server:
+
+   ```sh
+   python3 -m http.server 8766 -d dist/explorer &
+   XDG_CONFIG_HOME=/tmp/luft-x/config XDG_DATA_HOME=/tmp/luft-x/data \
+     LUFT_EXPLORER_URL=http://127.0.0.1:8766/ npm --prefix app run tauri dev
+   ```
+
+   Settings → Openings → Download, then an opening's lesson: the numbers, the band, all ratings
+   where a band has few games.
+
+**Publish it the first time** (with `publish/check.sh` run on the export as usual; the files are
+numbers and the month only):
+
+```sh
+gh release create explorer-data --repo MrGilfy/luft --target main --prerelease --latest=false \
+  --title "Opening explorer data" --notes-file NOTES \
+  dist/explorer/opening-explorer.bin.zst dist/explorer/opening-explorer.json
+```
+
+**It must stay a prerelease and never "latest":** the README's direct download link
+(`releases/latest/download/…`) and the Windows update check (`releases/latest`, which skips
+prereleases) look at the latest release, and this one is not a version of Luft. NOTES: the month,
+"move counts from the Lichess open database (CC0), built with `tools/explorer-build`", and how
+many games.
+
+**Exchange the data later** (a newer month, other thresholds): build as above, then replace the
+tree first and the manifest second, so the manifest never names a file that is not there yet:
+
+```sh
+gh release upload explorer-data --repo MrGilfy/luft --clobber dist/explorer/opening-explorer.bin.zst
+gh release upload explorer-data --repo MrGilfy/luft --clobber dist/explorer/opening-explorer.json
+gh release edit explorer-data --repo MrGilfy/luft --notes-file NOTES
+```
+
+An app that downloads in the minute between the two uploads gets a checksum error and tries
+again later; nothing breaks. Installed apps see the new data when you click "Check for new data"
+(the manifest's SHA-256 differs from the one they keep beside their file).
+
+**A new format** (a change to the file's layout, `FORMAT` raised): publish it only after a Luft
+release that reads it. Older apps then say "needs a newer version of Luft" and keep using the data
+they have. If they should keep getting new months too, publish the new format under new names
+(`opening-explorer-v2.*`) with a matching change in `app/src-tauri/src/explorer.rs`, and keep
+building the old one.
+
+**A test file** from the first part of a month's file (any cut-off download; no publishing),
+with low thresholds so a small sample gives a tree:
+
+```sh
+cargo run --release -p explorer-build -- --input sample.pgn.zst \
+  --month 2026-11 --min-games 5 --min-move-games 2 --allow-cut \
+  --note "Test file: the first 4.4 % of the month" --out test-explorer
+```
+
+Serve `test-explorer` as above (`LUFT_EXPLORER_URL`) to try it in the app.
+
 # Planned: continuous integration and signed builds
 
 ## Checks on every pull request

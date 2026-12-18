@@ -1,5 +1,53 @@
 # Changelog
 
+## 0.2.0 (2026-12-18)
+
+**A second coach, Mila,** for players new to chess: friendly and patient, at most three short
+sentences a move, the better move after a mistake as a move you can click, and every chess term
+explained once a game in a small box. Choose Burl, Mila or no coach on the welcome screen or in
+Settings → Review. Existing installations keep their choice; new ones start with Burl.
+
+**A shorter first start:** three small steps (coach, accounts, engine), each optional, with
+"Skip setup".
+
+**More room for Play.** Ctrl+Shift+F hides the sidebar so the site gets the window's full width;
+F11 puts the window in full screen with only the play bar and the site (Esc or F11 leaves it).
+Both only in Play; leaving Play brings the sidebar back.
+
+**Opening lessons.** A library opening's page has **Learn now** beside **Add to my list**: watch
+the main line move by move with one sentence on why each move is played, in your coach's voice,
+then try your side's moves as practice; at the end Luft asks whether the line goes on your list.
+
+**An opening explorer, offline.** Below a lesson, on an opening's page and in the analysis board:
+how often each move is played from the position by Lichess players of your rating band, in blitz
+or rapid, with White wins, draws and Black wins. Built from a month of Lichess's open games and
+downloaded only when you ask (about 20 MB, Settings → Openings); Luft looks for newer data only
+when you click "Check for new data". Nothing is shown while Play is open.
+
+**Calmer puzzles.** The task now stands right below the title. The settings sit behind one button
+beside it, which names what runs and how many filters are set.
+Your weak motifs are the first choices of the theme list.
+
+**One look for filters and settings.** Puzzles, the game list's filters and Insights use the same
+rows: labels on the left, the choices side by side, the chosen one highlighted. Every filter
+starts with All and lets you pick several. Only what you have games for is offered. The period is
+the same everywhere: 30 days, 3 months, 12 months, All or a custom range. Insights can count games
+against people, against computers or all of them. The game list's filter
+box always stays inside the window, and the list says what the filters keep. The other switches
+(Openings, Endgames, Insights' charts) have the same quieter look, and Play's bar is calmer:
+one height for everything, no frames, no note while all is well.
+
+**Ratings never mixed.** The rating line above the game list and the rating in Insights show
+one platform and time control at a time (say chess.com Rapid); click its name to switch to
+another, and Luft remembers your pick. It starts with the one you played most lately and
+follows the filters when they leave just one.
+
+**Settings** use the same rows as the filters, and the sidebar and Play's bar now frame the
+site as one.
+
+**Your color as a small pawn** in the game list and elsewhere, instead of a square that looked
+like a checkbox.
+
 ## 0.1.0 (2026-12-11)
 
 The first release.

@@ -290,16 +290,25 @@ pub struct OpeningSettings {
     /// After a learned line, play on for 5 moves against Stockfish (the switch
     /// lives in Settings). On by default.
     pub play_on: bool,
+    /// The explorer's rating band: asked once the first time the explorer has data to show,
+    /// changed in the explorer and in Settings → Openings. `None` until then.
+    pub explorer_band: Option<crate::explorer::Band>,
+    /// The explorer's time control (rapid until changed).
+    pub explorer_speed: crate::explorer::Speed,
 }
 
 impl Default for OpeningSettings {
     fn default() -> Self {
-        Self { play_on: true }
+        Self { play_on: true, explorer_band: None, explorer_speed: crate::explorer::Speed::Rapid }
     }
 }
 
-/// Who speaks in the review's explanations: the plain standard tone or a coach. The facts
-/// are the same; only the tone changes.
+/// Who speaks in the review's explanations: the plain standard tone ("No coach") or a coach.
+/// The facts are the same; only the words change.
+///
+/// The `Default` is what a settings file without the key means: the standard tone, as before
+/// there were coaches, so an existing installation never changes its voice silently (owner,
+/// 2026-12-17). A new installation starts with Burl ([`Settings::load`] without a file).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Voice {
@@ -307,13 +316,15 @@ pub enum Voice {
     Standard,
     /// Burl, the grumpy old park player.
     Burl,
+    /// Mila, the patient coach for beginners.
+    Mila,
 }
 
 /// The Game Review.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ReviewSettings {
-    /// Standard by default (switchable, in Settings and the command palette).
+    /// Chosen on the welcome screen and in Settings → Review.
     pub voice: Voice,
 }
 
@@ -370,9 +381,15 @@ impl Settings {
     pub fn load(path: &Path) -> Result<Self, SettingsError> {
         match fs::read_to_string(path) {
             Ok(text) => Ok(toml::from_str::<Settings>(&text)?.sanitized()),
-            Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(Self::default()),
+            Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(Self::fresh()),
             Err(err) => Err(err.into()),
         }
+    }
+
+    /// The settings of a new installation: the defaults, with Burl as the coach. (A file that
+    /// lacks the coach keeps the standard tone, see [`Voice`].)
+    pub fn fresh() -> Self {
+        Self { review: ReviewSettings { voice: Voice::Burl }, ..Self::default() }
     }
 
     /// Writes the settings atomically (temp file + rename), creating the directory if needed.
@@ -445,12 +462,15 @@ mod tests {
     }
 
     #[test]
-    fn the_review_speaks_in_the_standard_tone_unless_burl_is_chosen() {
+    fn a_file_without_a_coach_keeps_the_standard_tone_and_a_new_installation_gets_burl() {
+        // An existing file that never chose: no silent switch.
         let s: Settings = toml::from_str("[ui]\ntheme = \"dark\"\n").unwrap();
         assert_eq!(s.review.voice, Voice::Standard);
-        let s: Settings = toml::from_str("[review]\nvoice = \"burl\"\n").unwrap();
-        assert_eq!(s.review.voice, Voice::Burl);
-        assert!(toml::to_string(&s).unwrap().contains("voice = \"burl\""));
+        for (id, voice) in [("burl", Voice::Burl), ("mila", Voice::Mila), ("standard", Voice::Standard)] {
+            let s: Settings = toml::from_str(&format!("[review]\nvoice = \"{id}\"\n")).unwrap();
+            assert_eq!(s.review.voice, voice);
+            assert!(toml::to_string(&s).unwrap().contains(&format!("voice = \"{id}\"")));
+        }
     }
 
     #[test]
@@ -482,7 +502,9 @@ mod tests {
     fn missing_file_gives_defaults() {
         let dir = tempfile::tempdir().unwrap();
         let s = Settings::load(&dir.path().join("settings.toml")).unwrap();
-        assert_eq!(s, Settings::default());
+        assert_eq!(s, Settings::fresh());
+        // A new installation starts with Burl as the coach.
+        assert_eq!(s.review.voice, Voice::Burl);
     }
 
     #[test]

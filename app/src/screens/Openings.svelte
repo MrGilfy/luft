@@ -15,8 +15,13 @@
   import Search from "@lucide/svelte/icons/search";
   import Board from "../components/Board.svelte";
   import OpeningDrill from "../components/OpeningDrill.svelte";
-  import SideSquare from "../components/SideSquare.svelte";
+  import Explorer from "../components/Explorer.svelte";
+  import OpeningLesson from "../components/OpeningLesson.svelte";
+  import GraduationCap from "@lucide/svelte/icons/graduation-cap";
+  import SidePawn from "../components/SidePawn.svelte";
+  import Choice from "../components/Choice.svelte";
   import { drill } from "../lib/drill.svelte";
+  import { lessonRun } from "../lib/lessonRun.svelte";
   import { inApp } from "../lib/ipc";
   import { settings } from "../lib/settings.svelte";
   import { fmt, m } from "../lib/i18n";
@@ -30,7 +35,7 @@
   onMount(() => {
     void op.load().then(devDrill);
     const onKey = (e: KeyboardEvent) => {
-      if (!op.opening || drill.active() || e.ctrlKey || e.altKey || e.metaKey) return;
+      if (!op.opening || drill.active() || lessonRun.active() || e.ctrlKey || e.altKey || e.metaKey) return;
       if (e.target instanceof HTMLInputElement) return;
       const n = op.moves().uci.length;
       const keys: Record<string, () => void> = {
@@ -64,6 +69,15 @@
   const shown = $derived(op.moves());
   const board = $derived(op.board());
   const learnedNow = $derived(op.learnedNow());
+  /** A lesson: a library opening's main line, learned as the side that chooses it. */
+  const canLesson = $derived(!!op.opening?.in_library && !op.variation && op.learnSide === op.opening?.main.side);
+
+  function learnNow() {
+    const o = op.opening;
+    if (!o) return;
+    op.show(null);
+    void lessonRun.start(o.id, o.name);
+  }
 
   function dates(l: LearnedLine): { next: string; last: string } {
     const { next, last } = trainDates(l, now);
@@ -86,6 +100,32 @@
    *  to playing on against Stockfish. */
   function devDrill() {
     if (inApp || !import.meta.env.DEV) return;
+    // `&lesson=italian` starts its lesson, `&ply=5` at that move, `&try` in the Try phase.
+    const p = new URLSearchParams(location.search);
+    const lesson = p.get("lesson");
+    if (lesson) {
+      void lessonRun.start(lesson, op.cards?.find((c) => c.id === lesson)?.name ?? lesson, Number(p.get("ply") ?? 0)).then(() => {
+        if (p.has("try")) lessonRun.toTry();
+        // `&done`: Try played to its end (the lesson's last screen).
+        if (p.has("done")) drill.devSkip();
+        // `&moves=N`: N of your moves in Try played right (the explorer's answers to the last).
+        const moves = Number(p.get("moves") ?? 0);
+        void (async () => {
+          for (let k = 0; k < moves; k++) {
+            for (let wait = 0; wait < 40 && !(drill.phase === "ask" && drill.expected()); wait++) await new Promise((r) => setTimeout(r, 100));
+            const u = drill.expected();
+            if (u) drill.play(u.slice(0, 2), u.slice(2, 4));
+          }
+        })();
+        // `&wrong`: a wrong first move in Try (the lesson's sentence as the hint).
+        if (p.has("wrong") && drill.expected()) {
+          const want = drill.expected()!;
+          const wrong = [...drill.dests()].flatMap(([o, ds]) => ds.map((d) => o + d)).find((u) => u !== want);
+          if (wrong) drill.play(wrong.slice(0, 2), wrong.slice(2, 4));
+        }
+      });
+      return;
+    }
     const mode = new URLSearchParams(location.search).get("drill");
     if (mode === null) return;
     train();
@@ -107,24 +147,22 @@
 {#snippet card(c: OpeningCard, name: string, sub: string, uci: string[] | null, marked: boolean)}
   <button class="lib-card" onclick={() => void op.open(c.id, uci)}>
     <Board mini fen={c.fen} orientation={marked ? c.side : op.side} lastMove={c.last ? [c.last.slice(0, 2), c.last.slice(2, 4)] : undefined} />
-    <span class="lib-card-name">{#if marked}<SideSquare side={c.side} label={t.chosenBy[c.side]} size="sm" />{/if}{name}{#if sub}<span class="lib-card-sub">{sub}</span>{/if}</span>
+    <span class="lib-card-name">{#if marked}<SidePawn side={c.side} label={t.chosenBy[c.side]} size="sm" />{/if}{name}{#if sub}<span class="lib-card-sub">{sub}</span>{/if}</span>
   </button>
 {/snippet}
 
 {#snippet lineSide(l: OpeningLine)}
-  <SideSquare side={l.side} label={l.side_open ? t.sideOpen : t.chosenBy[l.side]} size="sm" />
+  <SidePawn side={l.side} label={l.side_open ? t.sideOpen : t.chosenBy[l.side]} size="sm" />
 {/snippet}
 
 {#snippet sideSwitch()}
-  <div class="seg sm" role="group" aria-label={t.sideLabel}>
-    {#each ["white", "black"] as const as s (s)}
-      <button aria-pressed={op.side === s} title={t.sideTitle[s]} onclick={() => op.setSide(s)}>{t.sides[s]}</button>
-    {/each}
-  </div>
+  <Choice inline label={t.sideLabel} options={(["white", "black"] as const).map((s) => ({ value: s, label: t.sides[s], title: t.sideTitle[s] }))} value={op.side} onchange={(s) => op.setSide(s)} />
 {/snippet}
 
 {#if drill.active()}
   <OpeningDrill />
+{:else if lessonRun.active()}
+  <OpeningLesson />
 {:else if op.opening && line}
   {@const o = op.opening}
   <section class="screen op" aria-label={t.title}>
@@ -163,22 +201,24 @@
           </div>
           <div class="lib-learn-as">
             <span class="lib-learn-as-label">{t.learnAs}</span>
-            <div class="seg sm" role="group" aria-label={t.learnAs}>
-              {#each ["white", "black"] as const as s (s)}
-                <button aria-pressed={op.learnSide === s} title={t.learnAsSides[s]} onclick={() => op.setLearnSide(s)}><SideSquare side={s} label={null} size="sm" />{m.games.sides[s]}</button>
-              {/each}
-            </div>
+            <Choice inline label={t.learnAs} options={(["white", "black"] as const).map((s) => ({ value: s, label: m.games.sides[s], title: t.learnAsSides[s] }))} value={op.learnSide} onchange={(s) => op.setLearnSide(s)}>
+              {#snippet item(o)}<span><SidePawn side={o.value} label={null} size="sm" />{o.label}</span>{/snippet}
+            </Choice>
           </div>
           <div class="lib-learn">
+            {#if canLesson}
+              <button class="btn md primary" title={t.learnNowTitle} onclick={learnNow}><GraduationCap size={16} strokeWidth={2.2} aria-hidden="true" />{t.learnNow}</button>
+            {/if}
             {#if learnedNow}
               {@const id = learnedNow.id}
               <span class="lib-learned"><Check size={18} strokeWidth={2.4} aria-hidden="true" />{t.learned}</span>
               <button class="btn sm ghost" title={t.removeTitle} disabled={op.busy} onclick={() => void op.unlearn(id)}>{t.remove}</button>
             {:else}
-              <button class="btn md primary" title={t.learnTitle} disabled={op.busy} onclick={() => void op.learn()}><Plus size={16} strokeWidth={2.4} aria-hidden="true" />{t.learn}</button>
+              <button class="btn md" class:primary={!canLesson} title={t.learnTitle} disabled={op.busy} onclick={() => void op.learn()}><Plus size={16} strokeWidth={2.4} aria-hidden="true" />{t.learn}</button>
             {/if}
             {#if op.variation}<button class="lib-link" onclick={() => op.show(null)}>{t.toMain}</button>{/if}
           </div>
+          <Explorer fen={board.fen} mark={op.ply < shown.uci.length ? { uci: shown.uci[op.ply], label: "line" } : null} />
         </div>
 
         {#if o.variations.length}
@@ -277,8 +317,7 @@
             {@const d = dates(l)}
             <li>
               <button title={fmt(t.rowTitle, { name: l.name })} onclick={() => train(l)}>
-                <SideSquare side={l.side} label={t.sides[l.side]} />
-                <span class="name">{l.opening_name}{#if v}<span class="var">{v}</span>{/if}</span>
+                <span class="name"><SidePawn side={l.side} label={t.sides[l.side]} />{l.opening_name}{#if v}<span class="var">{v}</span>{/if}</span>
                 <span class="when"><span class="next" class:now={dueNow}>{d.next}</span><span class="last">{d.last}</span></span>
               </button>
               <button class="tr-show" title={fmt(t.showTitle, { name: l.name })} aria-label={fmt(t.showTitle, { name: l.name })} onclick={() => void op.open(l.opening, l.moves, l.side as Side)}><BookOpen size={16} aria-hidden="true" /></button>

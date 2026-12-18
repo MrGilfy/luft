@@ -10,4 +10,4 @@ body { overflow: hidden; user-select: none; }
 
 /* Icon buttons get their tooltip from `title`; keep focus visible for keyboard users. */
 .nav-item { cursor: pointer; border: 0; background: none; width: 100%; font: inherit; text-align: left; }
-.nav-item:focus-visible, .btn:focus-visible, .seg button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.nav-item:focus-visible, .btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }

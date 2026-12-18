@@ -6,7 +6,7 @@
   import Badge from "./Badge.svelte";
   import Coach from "./Coach.svelte";
   import EvalGraph from "./EvalGraph.svelte";
-  import SideSquare from "./SideSquare.svelte";
+  import SidePawn from "./SidePawn.svelte";
   import { analysis } from "../lib/analysis.svelte";
   import { engine } from "../lib/engine.svelte";
   import EngineMissing from "./EngineMissing.svelte";
@@ -61,7 +61,7 @@
 
   const running = $derived(analysis.status.game_id === g?.id && ["running", "paused"].includes(analysis.status.state) ? analysis.status : null);
   const status = $derived(review.analysis?.status ?? null);
-  /** Burl's closing line, when he is the voice. */
+  /** The coach's closing line, when a coach is the voice. */
   const closing = $derived(review.closing());
 </script>
 
@@ -84,7 +84,7 @@
           })}
         >
           <span class="ph-name">{m.review.phaseNames[p.key]}</span>
-          {#each sides as s (s)}<span class="ph-acc"><SideSquare side={s} label={null} size="sm" />{pct(phaseAcc(players[s], p.key))}</span>{/each}
+          {#each sides as s (s)}<span class="ph-acc"><SidePawn side={s} label={null} size="sm" />{pct(phaseAcc(players[s], p.key))}</span>{/each}
         </span>
       {/each}
     </div>
@@ -97,7 +97,7 @@
         <tr>
           <th></th>
           {#each sides as s (s)}
-            <th><span class="who"><SideSquare side={s} label={null} /><span class:you={g?.user_color === s} title={sideName(s)}>{sideName(s)}</span></span></th>
+            <th><span class="who" class:you={g?.user_color === s} title={sideName(s)}><SidePawn side={s} label={null} />{sideName(s)}</span></th>
           {/each}
         </tr>
       </thead>
@@ -123,7 +123,7 @@
   </div>
 
   {#if closing}
-    <div class="ov-closing"><Coach><p class="closing-line">{closing}</p></Coach></div>
+    <div class="ov-closing"><Coach coach={closing.coach}><p class="closing-line">{closing.text}</p></Coach></div>
   {/if}
   </div>
 
@@ -222,10 +222,9 @@
     letter-spacing: var(--tracking-caps);
     font-weight: var(--weight-bold);
   }
+  /* The pawn inline in the number's line, on its baseline. */
   .ph-acc {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
+    display: inline-block;
     margin: 2px 8px 0 0;
     font: var(--weight-bold) var(--text-sm) var(--font-num);
     font-variant-numeric: tabular-nums;
