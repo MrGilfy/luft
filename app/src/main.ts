@@ -14,8 +14,10 @@ import "./app.css";
 import { mount } from "svelte";
 import App from "./App.svelte";
 import { app } from "./lib/app.svelte";
+import { followPixelRatio } from "./lib/board/size";
 import { settings } from "./lib/settings.svelte";
 
+followPixelRatio();
 await settings.load();
 app.begin(settings.value.ui.start);
 mount(App, { target: document.getElementById("app")! });

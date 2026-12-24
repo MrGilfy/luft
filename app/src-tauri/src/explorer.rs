@@ -1,5 +1,5 @@
 //! The opening explorer's data: a file of a few MB built from a month of Lichess games
-//! (`tools/explorer-build`, docs/opening-explorer-plan.md), published as the asset of a release
+//! (`tools/explorer-build`), published as the asset of a release
 //! of its own (tag `explorer-data`) beside a manifest with its format, size and SHA-256.
 //!
 //! Downloaded only when you ask, resumable, paused while Play is open; checked against the
@@ -31,12 +31,12 @@ use crate::{state::AppState, sync::now_ms};
 type CmdResult<T> = Result<T, String>;
 
 /// Where the data is published: a release of its own on the public repository, so the data can
-/// be improved without a new version of Luft (owner, 2026-12-18).
+/// be improved without a new version of Luft.
 const BASE_URL: &str = "https://github.com/MrGilfy/luft/releases/download/explorer-data/";
 const MANIFEST: &str = "opening-explorer.json";
 
 /// The base URL; `LUFT_EXPLORER_URL` points it elsewhere to try a download against a local
-/// server (docs/releasing.md).
+/// server (tools/explorer-build/README.md).
 fn base_url() -> String {
     let base = std::env::var("LUFT_EXPLORER_URL").unwrap_or_else(|_| BASE_URL.into());
     if base.ends_with('/') { base } else { base + "/" }

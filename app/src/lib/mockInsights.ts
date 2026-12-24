@@ -238,6 +238,13 @@ function motifsTab(analyzed: Fake[]): MotifsTab {
   };
 }
 
+/** `?outdated=287`: games with an earlier version's rating only; `&asked`: all asked for. */
+function mockOutdated() {
+  const q = typeof location !== "undefined" ? new URLSearchParams(location.search) : new URLSearchParams();
+  const games = Number(q.get("outdated") ?? 0);
+  return { games, waiting: q.has("asked") ? games : 0, ms: games * 9000 };
+}
+
 export function mockInsights(): InsightsPayload {
   const all = games();
   const analyzed = all.filter((g) => g.accuracy !== null);
@@ -339,5 +346,5 @@ export function mockInsights(): InsightsPayload {
   // `?issues=0` … `?issues=3`: fewer issues, for the "only n are clear" line.
   const wanted = typeof location !== "undefined" ? new URLSearchParams(location.search).get("issues") : null;
   report.overview.issues = issues.slice(0, wanted === null ? 3 : Number(wanted));
-  return { report, options: { sources: ["chesscom", "lichess"], time_classes: ["blitz", "rapid"], computers: true }, rest_plies: 2100, ms_per_ply: 520 };
+  return { report, options: { sources: ["chesscom", "lichess"], time_classes: ["blitz", "rapid"], computers: true }, outdated: mockOutdated(), rest_plies: 2100, rest_waiting: false, ms_per_ply: 520 };
 }

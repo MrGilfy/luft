@@ -4,9 +4,8 @@
 #
 # Rust writes source paths into binaries (panic locations, debug info): those of the build
 # machine name its user and folders. This remaps them: the repository to "luft", Cargo's home
-# to "cargo", rustup's to "rustup", anything else under the home folder to "~". publish/check.sh
-# --binaries checks the result. The flags go through CARGO_ENCODED_RUSTFLAGS, so paths with
-# spaces work; flags already in RUSTFLAGS are kept. cargo-xwin passes them on to its own.
+# to "cargo", rustup's to "rustup", anything else under the home folder to "~". The flags go
+# through CARGO_ENCODED_RUSTFLAGS, so paths with spaces work; flags already in RUSTFLAGS are kept. cargo-xwin passes them on to its own.
 
 _luft_root=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/.." && pwd)
 _luft_flags=()

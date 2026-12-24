@@ -88,11 +88,17 @@ function mockReview(): StoredReview {
   const lines = whitePov.map((v, ply) => [
     { score: { kind: "cp" as const, value: ply % 2 === 0 ? v : -v }, pv: UCIS.slice(ply, ply + 6), depth: 23 },
   ]);
+  // Two mistakes have a better line of their own (Stockfish's), the others the game's moves.
+  const better: Record<number, string[]> = {
+    17: ["b4a5", "a8a5", "e1g1", "e5e4", "f3d4", "c7c5", "d4b3", "a5a8"],
+    41: ["f1b1", "f6d8", "a5d8", "e8d8", "f3e5", "c6e4", "b1b6", "d8e8"],
+  };
+  for (const [ply, pv] of Object.entries(better)) lines[Number(ply) - 1][0].pv = pv;
   const moves: MoveReview[] = MOVES.map((_, i) => {
     const ply = i + 1;
     const cls = classes[ply] ?? (ply % 5 === 0 ? "excellent" : ply % 7 === 0 ? "good" : "best");
     return {
-      ply, color: ply % 2 ? "white" : "black", best_uci: UCIS[i], ep_before: 0.5, ep_after: 0.45,
+      ply, color: ply % 2 ? "white" : "black", best_uci: better[ply]?.[0] ?? UCIS[i], ep_before: 0.5, ep_after: 0.45,
       ep_loss: ["blunder", "mistake", "miss", "inaccuracy"].includes(cls) ? 0.15 : 0, class: cls, is_only_move: cls === "great",
       is_key_moment: ["blunder", "mistake", "miss", "brilliant", "great"].includes(cls), accuracy: 90, phase: ply < 20 ? "opening" : "middlegame",
     };
@@ -149,12 +155,12 @@ function mockExplanations(): MoveFacts[] {
   ];
 }
 
-/** Puzzles for design checks (positions from real games, names invented). */
+/** Puzzles for design checks (positions and names made up). */
 const MOCK_PUZZLES: PuzzleItem[] = [
   {
     id: 1,
     source: "game",
-    fen: "rn1qk2r/pp2p1bp/2p1b1p1/5p2/8/2NP1N2/PPP1QPPP/R1B1K2R w KQkq - 3 10",
+    fen: "rn1q1rk1/pp4bp/2ppb1p1/5p2/3P4/2P2N2/PP2QPPP/RNB1K2R w KQ - 2 10",
     solution: ["e2e6"],
     kind: "win",
     themes: ["hangingPiece", "oneMove"],
@@ -168,7 +174,7 @@ const MOCK_PUZZLES: PuzzleItem[] = [
       piece: { piece: "bishop", square: "e6", color: "black" },
       motif: { kind: "hanging", piece: { piece: "bishop", square: "e6", color: "black" }, by: { piece: "queen", square: "e2", color: "white" }, defended: false, moved: false },
       back: false,
-      line: { from_ply: 19, san: ["Qxe6", "Qd7", "Qb3"], uci: ["e2e6", "d8d7", "e6b3"], key: 0, motif: null },
+      line: { from_ply: 19, san: ["Qxe6+", "Kh8", "Qe2"], uci: ["e2e6", "g8h8", "e6e2"], key: 0, motif: null },
     },
     last_move: "c8e6",
     game: { id: 1, opponent: "Kasparek", vs_computer: false, played_at: Date.now() - 86_400_000, date_precision: "time", ply: 19, played: "O-O" },
@@ -185,14 +191,14 @@ const MOCK_PUZZLES: PuzzleItem[] = [
   {
     id: 2,
     source: "game",
-    fen: "r2q1rk1/ppp3p1/3ppn1p/2b1p3/1P1nP2B/P1NP1N2/2P2PPP/R2Q1RK1 b - - 0 11",
+    fen: "r3qrk1/pp3ppp/2pp4/2b1p3/P2nP3/1PNP1N2/2P2PP1/R2Q1RK1 b - - 0 11",
     solution: ["d4f3", "d1f3", "c5d4", "c3e2", "d4a1"],
     kind: "win",
     themes: ["deflection", "long"],
     phase: "middlegame",
     score: { kind: "cp", value: 490 },
     reason: null,
-    last_move: "b2b4",
+    last_move: "a2a4",
     game: { id: 2, opponent: "Stockfish level 1", vs_computer: true, played_at: Date.now() - 3 * 86_400_000, date_precision: "time", ply: 22, played: "Bb6" },
     attempts: 1,
     solved: 0,
@@ -207,15 +213,15 @@ const MOCK_PUZZLES: PuzzleItem[] = [
   {
     id: 3,
     source: "game",
-    fen: "r4r1k/1p4pp/1np1B3/p3p3/2P1P3/1P1Pn3/P2KN2P/R5R1 b - - 2 20",
-    solution: ["f8f3"],
+    fen: "r3r1k1/p4p1p/1pn2BpQ/2qp4/4p3/8/PPP2PPP/3R1RK1 b - - 2 20",
+    solution: ["c5f8"],
     kind: "hold",
     themes: ["oneMove"],
     phase: "middlegame",
     score: { kind: "cp", value: -120 },
     reason: null,
-    last_move: "g2g1",
-    game: { id: 3, opponent: "Marlowe", vs_computer: false, played_at: Date.now() - 5 * 86_400_000, date_precision: "time", ply: 40, played: "Rae8" },
+    last_move: "g5f6",
+    game: { id: 3, opponent: "Marlowe", vs_computer: false, played_at: Date.now() - 5 * 86_400_000, date_precision: "time", ply: 40, played: "Ne5" },
     attempts: 0,
     solved: 0,
     last_result: null,
@@ -325,8 +331,8 @@ function mockDrills(): DrillInfo[] {
 
 /** Positions from your games (?own=none for none). */
 const OWN: [string, string, "win" | "draw", string, number, string, boolean, "draw" | "loss" | null][] = [
-  ["game:1", "R7/1K6/5k2/8/6p1/8/8/8 w - - 1 52", "win", "Kastanie", 103, "Rg8", false, "draw"],
-  ["game:2", "7R/8/8/8/5K2/8/6p1/6k1 w - - 0 60", "win", "Kastanie", 119, "Rg8", false, "draw"],
+  ["game:1", "8/1R6/3K4/8/7k/6p1/8/8 w - - 2 56", "win", "Kastanie", 111, "Re7", false, "draw"],
+  ["game:2", "8/8/4R3/8/8/3p4/2k5/6K1 w - - 1 48", "win", "Kastanie", 95, "Rd6", false, "draw"],
   ["game:3", "8/8/4k3/8/3K4/8/4P3/8 b - - 0 48", "draw", "Level 6", 96, "Kd6", true, "loss"],
 ];
 
@@ -409,6 +415,13 @@ export function mockCall(command: string, args?: Record<string, unknown>): unkno
       return mockReview();
     case "explain_moves":
       return args?.id === 3 || args?.id === 4 ? [] : mockExplanations();
+    case "move_ideas":
+      // What each move does comes from the core; the mock's moves get none.
+      return [];
+    case "coach_past":
+      return { said: {}, last: {} };
+    case "coach_remember":
+      return null;
     case "analysis_status":
       // ?noengine: no engine found (the first start without Stockfish).
       if (flag("noengine")) return { state: "no-engine", game_id: null, done: 0, total: 0, queued: 0, held: false, error: null, remaining_s: null } satisfies AnalysisStatus;
@@ -435,7 +448,11 @@ export function mockCall(command: string, args?: Record<string, unknown>): unkno
           explorer_speed: new URLSearchParams(location.search).get("speed") === "blitz" ? "blitz" : "rapid",
         },
         // ?voice=burl or ?voice=mila: the review in a coach's voice.
-        review: { voice: (["burl", "mila"] as const).find((v) => v === new URLSearchParams(location.search).get("voice")) ?? "standard" },
+        // ?best=now: the best move shown at once.
+        review: {
+          voice: (["burl", "mila"] as const).find((v) => v === new URLSearchParams(location.search).get("voice")) ?? "standard",
+          best_move: new URLSearchParams(location.search).get("best") === "now" ? "now" : "click",
+        },
         updates: { check: flag("update") ? true : null, dismissed: null },
       } satisfies Settings;
     case "games_list": {
@@ -506,6 +523,7 @@ export function mockCall(command: string, args?: Record<string, unknown>): unkno
     case "insights_report":
       return mockInsights();
     case "insights_analyze":
+    case "insights_update":
       return 7;
     case "puzzle_next_lichess":
       return MOCK_LICHESS;

@@ -30,7 +30,6 @@ pub use time::{Bucket, ControlTime, MoveRef, PhaseTime, TimeTab, UserMove};
 /// the mover's expected points before it lie strictly between these. In a decided position
 /// hardly any move loses enough to count as a mistake, and almost every move scores high on
 /// accuracy, so decided stretches (late endgames, mostly) would look better than they were.
-/// Owner's decisions, 2026-12-03 (time) and 2026-12-03 (phases).
 pub const OPEN_EP: (f64, f64) = (0.10, 0.90);
 /// A game counts for a phase's accuracy with at least this many own moves in open positions.
 pub const PHASE_MOVES_MIN: usize = 3;

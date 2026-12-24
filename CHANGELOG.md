@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.3.0 (2026-12-23)
+
+**Learn from a mistake on the board.** In the review, Show best move (B) plays the better move and the
+moves that follow, step by step. Then Play on from here (P) lets you play it on yourself against
+Stockfish for 8 moves. A move that would be another mistake is taken back, and you try again.
+
+**What if they play something else?** Every opening lesson has a third step: the moves opponents really
+play instead of the lesson's, and your best answer to each, with the reason.
+
+**Easier to read, everywhere.** One typeface, stronger contrast, and orange only for the main button and
+what is chosen. Boards are bigger, most of all in small windows. The review shows the moves of the whole
+game, the game list fits twice as many games, and Insights starts with your biggest issues.
+
+**Moves rated more fairly.** Brilliant now goes to good moves that offer a piece. Missing your own quick
+mate is a Miss, and walking into one a Mistake. After the update Luft rates your newest 20 analyzed
+games again in the background, unless Analyze automatically is off. Older ones follow when you open
+them, or all at once with Update all in Insights, which counts only games with the new rating.
+
+**Burl and Mila have more to say.** Hundreds of new lines, none twice in a game, and the ones you have not
+heard for longest come first.
+
+**Drawing on the board.** Drag with the right mouse button for an arrow, right-click to mark a square.
+Ctrl, Alt and Shift change the color, and a left click clears everything.
+
+**Play without a network.** When chess.com or Lichess can't be reached, Play says so and what works
+offline, with a button to try again.
+
+**No sound?** Settings → Sound now says where to look.
+
+**Small fixes.** The opening search finds names typed without apostrophes, hyphens or accents. The board
+lines up exactly with its evaluation bar, names and clocks at every window size. Nothing is cut off in
+narrow panels any more.
+
+Before the update changes your data, Luft puts a backup copy of it into the same folder.
+
 ## 0.2.0 (2026-12-18)
 
 **A second coach, Mila,** for players new to chess: friendly and patient, at most three short
@@ -52,7 +87,7 @@ like a checkbox.
 
 The first release.
 
-**Review.** Finished games from chess.com, Lichess and PGN files are analysed with Stockfish on
+**Review.** Finished games from chess.com, Lichess and PGN files are analyzed with Stockfish on
 your computer: an accuracy per game and per phase, a class for each move, the key moments with a
 short explanation of what a move won or lost and what was better, the engine's lines, an
 evaluation graph and an analysis board. A moment can be played again to see how another move
@@ -64,7 +99,7 @@ Lichess puzzle database if you download it; timed runs and themed sets.
 **Openings.** A library of common openings with their idea and main line, a list of lines to
 learn, and drills in which Luft plays the other side.
 
-**Endgames.** Basic mates and the key pawn, rook and queen endings against perfect defence from
+**Endgames.** Basic mates and the key pawn, rook and queen endings against perfect defense from
 endgame tables (downloaded on request; the Lichess tablebase for 6 and 7 pieces is optional).
 
 **Insights.** Results, openings, accuracy by phase, time use and the motifs that cost the most,
@@ -74,7 +109,7 @@ each leading to the games behind it.
 after a sync. Luft never reads these pages and never shows analysis next to them.
 
 **Everywhere.** Light and dark themes, keyboard shortcuts, scalable text, move classes shown by
-shape as well as colour. All data stays on your computer; see `PRIVACY.md`.
+shape as well as color. All data stays on your computer; see `PRIVACY.md`.
 
 **Packages.** A Flatpak bundle (with its own Stockfish), a package in the AUR, and a Windows
 installer (with the official Stockfish build). On Windows, Luft asks on the first start whether

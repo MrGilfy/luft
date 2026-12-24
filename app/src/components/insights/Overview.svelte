@@ -15,7 +15,7 @@
   import { issueCard, type IssueCard } from "./findings";
   import { acc1, around, gamesCount, motifName, pct, poolName } from "./names";
 
-  let { report }: { report: InsightsReport } = $props();
+  let { report, outdated }: { report: InsightsReport; outdated: number } = $props();
   const o = $derived(report.overview);
   const t = $derived(o.score.tally);
   const n = $derived(t.won + t.drawn + t.lost);
@@ -100,7 +100,7 @@
       {#if trend}<div class="sub faint"><span class:trend={trend.clear}>{trend.text}</span></div>{/if}
     {:else}
       <div class="big faint">—</div>
-      <div class="sub">{o.accuracy?.mean.n === 1 ? m.insights.analyzedGame : fmt(m.insights.analyzedGames, { n: o.accuracy?.mean.n ?? 0 })}, {m.insights.tooFew}</div>
+      <div class="sub">{#if !o.accuracy && outdated > 0}{m.insights.update.tile}{:else}{o.accuracy?.mean.n === 1 ? m.insights.analyzedGame : fmt(m.insights.analyzedGames, { n: o.accuracy?.mean.n ?? 0 })}, {m.insights.tooFew}{/if}</div>
     {/if}
   </div>
 
@@ -142,6 +142,45 @@
   </div>
 </div>
 
+<div class="ins-sub-head">
+  <span class="label">{m.insights.issuesTitle}</span>
+  <span class="aside">{m.insights.issuesAside}</span>
+</div>
+{#if cards.length}
+  <div class="ins-issues">
+    {#each cards as c, i (c.title)}
+      <article class="ins-issue">
+        <span class="ins-issue-n">{i + 1}</span>
+        <h3>{c.title}</h3>
+        <p>{c.text}</p>
+        <button class="ins-num evidence" onclick={() => evidence(c)}>{c.evidence}</button>
+        <div class="ins-issue-foot">
+          {#if c.train}<button class="btn sm" onclick={() => train(c.train!)}>{fmt(m.insights.issue.train, { theme: motifName(c.train) })}</button>{/if}
+          <button class="link-btn" onclick={() => insights.setTab(c.tab)}>{m.insights.issue.see[c.tab]} →</button>
+        </div>
+      </article>
+    {/each}
+  </div>
+{/if}
+{#if fewer}
+  <p class="ins-finding quiet">{fewer} {outdated > 0 ? m.insights.update.narrow : report.analyzed < report.games ? m.insights.narrowRest : m.insights.narrowMore}</p>
+{/if}
+
+{#if o.latest.length}
+  <div class="ins-sub-head">
+    <span class="label">{m.insights.latestTitle}</span>
+    <span class="aside">
+      <span>{m.insights.latestAside}</span>
+      <button class="ins-num" onclick={() => insights.showMoves(m.insights.sel.mistakes, o.mistakes)}>{fmt(m.insights.latestAll, { n: o.mistakes.length })}</button>
+    </span>
+  </div>
+  <div class="ins-mboards">
+    {#each o.latest as b (`${b.game}:${b.ply}`)}
+      <MiniBoard board={b} />
+    {/each}
+  </div>
+{/if}
+
 {#if o.last.length}
   <div class="ins-sub-head">
     <span class="label">{fmt(m.insights.lastGames, { n: o.last.length })}</span>
@@ -163,45 +202,6 @@
             onclick={() => app.openReview(g.id)}><span>{letter(g)}</span></button>
         {/each}
       </span>
-    {/each}
-  </div>
-{/if}
-
-<div class="ins-sub-head">
-  <span class="label">{m.insights.issuesTitle}</span>
-  <span class="aside">{m.insights.issuesAside}</span>
-</div>
-{#if cards.length}
-  <div class="ins-issues">
-    {#each cards as c, i (c.title)}
-      <article class="ins-issue">
-        <span class="ins-issue-n">{i + 1}</span>
-        <h3>{c.title}</h3>
-        <p>{c.text}</p>
-        <button class="ins-num evidence" onclick={() => evidence(c)}>{c.evidence}</button>
-        <div class="ins-issue-foot">
-          {#if c.train}<button class="link-btn" onclick={() => train(c.train!)}>{fmt(m.insights.issue.train, { theme: motifName(c.train) })} →</button>{/if}
-          <button class="link-btn" onclick={() => insights.setTab(c.tab)}>{m.insights.issue.see[c.tab]} →</button>
-        </div>
-      </article>
-    {/each}
-  </div>
-{/if}
-{#if fewer}
-  <p class="ins-finding quiet">{fewer} {report.analyzed < report.games ? m.insights.narrowRest : m.insights.narrowMore}</p>
-{/if}
-
-{#if o.latest.length}
-  <div class="ins-sub-head">
-    <span class="label">{m.insights.latestTitle}</span>
-    <span class="aside">
-      <span>{m.insights.latestAside}</span>
-      <button class="ins-num" onclick={() => insights.showMoves(m.insights.sel.mistakes, o.mistakes)}>{fmt(m.insights.latestAll, { n: o.mistakes.length })}</button>
-    </span>
-  </div>
-  <div class="ins-mboards">
-    {#each o.latest as b (`${b.game}:${b.ply}`)}
-      <MiniBoard board={b} />
     {/each}
   </div>
 {/if}

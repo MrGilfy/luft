@@ -142,6 +142,7 @@ fn candidates_are_the_users_mistakes_with_one_clear_move() {
         is_key_moment: false,
         accuracy: 50.0,
         phase: Phase::Middlegame,
+        contradicted: false,
     };
     let review = Review {
         moves: vec![mv(1, Side::White, MoveClass::Blunder), mv(2, Side::Black, MoveClass::Blunder), mv(3, Side::White, MoveClass::Mistake), mv(4, Side::Black, MoveClass::Good), mv(5, Side::White, MoveClass::Miss)],
@@ -226,8 +227,8 @@ fn a_recapture_ends_the_solution() {
 
 #[test]
 fn material_keys() {
-    assert_eq!(material_key(&pos("5R2/8/4K3/8/8/6p1/6k1/8 w - - 4 57")), "KRvKP");
-    assert_eq!(material_key(&pos("7R/8/8/8/5K2/8/6p1/6k1 w - - 0 60")), "KRvKP");
+    assert_eq!(material_key(&pos("8/1R6/3K4/8/7k/6p1/8/8 w - - 2 56")), "KRvKP");
+    assert_eq!(material_key(&pos("8/8/3R4/8/6k1/4p3/K7/8 w - - 4 61")), "KRvKP");
 }
 
 #[test]

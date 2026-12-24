@@ -54,11 +54,29 @@ fn best_excellent_and_blunder() {
 #[test]
 fn the_played_moves_own_line_is_used_when_it_was_searched() {
     // The played move is the second line: its score at the same depth decides.
-    let lines = vec![vec![line(60, &["d1d3"]), line(40, &["f1e1"])], vec![line(-300, &["a7a6"])]];
+    let lines = vec![vec![line(60, &["d1d3"]), line(40, &["f1e1"])], vec![line(-30, &["a7a6"])]];
     let r = run(Some(MIDDLE), &["f1e1"], lines);
     let m = &r.moves[0];
     assert!((m.ep_after - LichessCurve.ep(Score::Cp(40), None)).abs() < 1e-9, "{m:?}");
     assert_eq!(m.class, MoveClass::Excellent);
+}
+
+#[test]
+fn the_search_after_the_move_decides_when_the_two_contradict() {
+    let mate = |n: i32, pv: &[&str]| Line { score: Score::Mate(n), ..line(0, pv) };
+    // Two mates seen before the move; after the second one's first move the mate is not there.
+    let lines = vec![vec![mate(4, &["d1d3"]), mate(5, &["f1e1"])], vec![line(-300, &["a7a6"])]];
+    let r = run(Some(MIDDLE), &["f1e1"], lines.clone());
+    let m = &r.moves[0];
+    assert!((m.ep_after - LichessCurve.ep(Score::Cp(300), None)).abs() < 1e-9, "{m:?}");
+    assert_eq!(m.class, MoveClass::Blunder, "the mate was given away: {m:?}");
+    assert!(m.contradicted, "searched again, deeper");
+    // The other way round: a move that looked bad and is as good as the best one.
+    let better = vec![vec![line(60, &["d1d3"]), line(-100, &["f1e1"])], vec![line(-70, &["a7a6"])]];
+    assert_eq!(run(Some(MIDDLE), &["f1e1"], better).moves[0].class, MoveClass::Best);
+    // The engine's own first choice stays Best: no better move is known.
+    let r = run(Some(MIDDLE), &["d1d3"], lines);
+    assert_eq!((r.moves[0].class, r.moves[0].ep_loss, r.moves[0].contradicted), (MoveClass::Best, 0.0, false));
 }
 
 #[test]
@@ -173,24 +191,54 @@ fn a_sound_piece_sacrifice_is_brilliant() {
     assert_eq!(r.moves[1].class, MoveClass::Best);
 }
 
-#[test]
-fn no_brilliant_for_a_sacrifice_that_only_holds_or_is_not_needed() {
+/// 8. Bxh7+ in the Greek gift position, with the evaluation after it and of the best other move.
+fn greek_gift(after: i32, alternative: i32, reply: &[&str]) -> MoveClass {
     let fen = "r1bq1rk1/pppn1ppp/4p3/3pP3/1b1P4/2NB1N2/PPP2PPP/R1BQK2R w KQ - 0 8";
-    let sacrifice = |after: i32, alternative: i32| {
-        let lines = vec![
-            vec![line(after, &["d3h7", "g8h7", "f3g5", "h7g8", "d1h5"]), line(alternative, &["e1g1"])],
-            vec![line(-after, &["g8h7", "f3g5", "h7g8", "d1h5", "f8e8"])],
-            vec![line(after, &["f3g5"])],
-        ];
-        run(Some(fen), &["d3h7", "g8h7"], lines).moves[0].class
+    let mut lines = vec![line(after, &["d3h7"]), line(alternative, &["e1g1"])];
+    lines.sort_by_key(|l| match l.score {
+        Score::Cp(cp) => -cp,
+        Score::Mate(_) => 0,
+    });
+    run(Some(fen), &["d3h7"], vec![lines, vec![line(-after, reply)]]).moves[0].class
+}
+
+#[test]
+fn brilliant_when_the_piece_is_offered_even_if_it_is_not_taken() {
+    assert_eq!(greek_gift(250, 30, &["g8h7"]), MoveClass::Brilliant);
+    assert_eq!(greek_gift(250, 30, &["g8h8"]), MoveClass::Brilliant, "the king steps aside");
+}
+
+#[test]
+fn brilliant_need_not_be_needed_but_must_be_good() {
+    let brilliant = |after, alternative| greek_gift(after, alternative, &["g8h7"]) == MoveClass::Brilliant;
+    assert!(brilliant(250, 200), "castling is about as good");
+    assert!(brilliant(700, 400), "castling wins as well");
+    assert!(brilliant(-40, -200), "about level");
+    assert!(!brilliant(-60, -200), "worse after it");
+    assert!(!brilliant(1500, 1200), "another move wins outright");
+    // Not the best move: 0.02 expected points are about 22 centipawns around level.
+    assert!(brilliant(30, 45));
+    assert!(!brilliant(30, 60));
+}
+
+#[test]
+fn brilliant_only_for_a_piece_offered_by_the_move() {
+    let class = |fen: &str, played: &[&str]| {
+        let lines = (0..=played.len()).map(|i| vec![line(if i % 2 == 0 { 100 } else { -100 }, &[played.get(i).copied().unwrap_or("a2a3")])]).collect();
+        run(Some(fen), played, lines).moves.last().unwrap().class
     };
-    assert_eq!(sacrifice(250, 30), MoveClass::Brilliant);
-    // It ends level: no Brilliant, even when everything else is worse.
-    assert_ne!(sacrifice(0, -200), MoveClass::Brilliant);
-    // Castling wins as well: the game is already won without it.
-    assert_ne!(sacrifice(700, 400), MoveClass::Brilliant);
-    // Castling is about as good: the sacrifice is not needed.
-    assert_ne!(sacrifice(250, 200), MoveClass::Brilliant);
+    // The knight on e5 can be taken by the d6 pawn. Going there offers it ...
+    let fen = "4k3/8/3p4/8/8/5N2/P6P/4K3 w - - 0 30";
+    assert_eq!(class(fen, &["f3e5"]), MoveClass::Brilliant);
+    // ... leaving it there a move later does not, nor does a pawn offered.
+    assert_ne!(class(fen, &["f3e5", "e8e7", "h2h3"]), MoveClass::Brilliant);
+    assert_ne!(class("4k3/8/3p4/8/8/8/P3P2P/4K3 w - - 0 30", &["e2e4", "e8e7", "e4e5"]), MoveClass::Brilliant);
+    // A protected knight against a knight is a trade.
+    assert_ne!(class("4k3/8/2n5/8/3P4/5N2/P6P/4K3 w - - 0 30", &["f3e5"]), MoveClass::Brilliant);
+    // Out of check: the king leaves the rook behind, nothing is offered on purpose.
+    assert_ne!(class("4k3/8/8/8/8/6n1/4K3/7R w - - 0 30", &["e2f3"]), MoveClass::Brilliant);
+    // A pinned pawn cannot take the knight.
+    assert_ne!(class("3k4/8/3p4/8/8/5N2/P6P/3RK3 w - - 0 30", &["f3e5"]), MoveClass::Brilliant);
 }
 
 #[test]
@@ -249,7 +297,7 @@ fn no_problem_class_when_the_game_is_decided() {
             vec![line(before, &["d1d3"]), Line { score: Score::Mate(-5), pv: vec!["a2a3".into()], depth: 20 }],
             vec![Line { score: Score::Mate(4), pv: vec!["a7a6".into()], depth: 20 }],
         ];
-        let input = GameInput { initial_fen: Some(MIDDLE), chess960: false, moves: &moves, lines: &lines, ratings: [Some(520), Some(520)], user: None };
+        let input = GameInput { initial_fen: Some(MIDDLE), chess960: false, moves: &moves, lines: &lines, ratings: [Some(600), Some(600)], user: None };
         let model = FittedModel::for_speed(Some(crate::game::TimeClass::Rapid));
         review(&input, &model, &Thresholds::default(), &Special::default()).unwrap()
     };
@@ -259,6 +307,34 @@ fn no_problem_class_when_the_game_is_decided() {
     // From −3 the game was still open: allowing a mate stays an error.
     let open = run_low(-300);
     assert!(open.moves[0].class.is_problem(), "{:?}", open.moves[0]);
+}
+
+#[test]
+fn short_mates_count_in_decided_positions_too() {
+    let class = |before: Score, after: Score, played: &str| {
+        let moves = moves(&[played]);
+        let reply = Score::flip(after);
+        let lines = vec![
+            vec![Line { score: before, pv: vec!["d1d3".into()], depth: 20 }],
+            vec![Line { score: reply, pv: vec!["a7a6".into()], depth: 20 }],
+        ];
+        let input = GameInput { initial_fen: Some(MIDDLE), chess960: false, moves: &moves, lines: &lines, ratings: [Some(600), Some(600)], user: None };
+        let model = FittedModel::for_speed(Some(crate::game::TimeClass::Rapid));
+        review(&input, &model, &Thresholds::default(), &Special::default()).unwrap().moves[0].class
+    };
+    for n in 1..=3 {
+        assert_eq!(class(Score::Cp(-950), Score::Mate(-n), "a2a3"), MoveClass::Mistake, "mate in {n}");
+    }
+    assert!(!class(Score::Cp(-950), Score::Mate(-4), "a2a3").is_problem(), "a longer mate");
+    assert!(!class(Score::Mate(-6), Score::Mate(-2), "a2a3").is_problem(), "the mate was forced before");
+    assert_eq!(class(Score::Cp(-950), Score::Mate(-2), "d1d3"), MoveClass::Best, "nothing better there");
+    // The winning side lets its own short mate go.
+    for n in 1..=3 {
+        assert_eq!(class(Score::Mate(n), Score::Cp(1500), "a2a3"), MoveClass::Miss, "mate in {n}");
+    }
+    assert!(!class(Score::Mate(4), Score::Cp(1500), "a2a3").is_problem(), "a longer mate");
+    assert!(!class(Score::Mate(2), Score::Mate(6), "a2a3").is_problem(), "still a mate, only slower");
+    assert_eq!(class(Score::Mate(2), Score::Mate(1), "d1d3"), MoveClass::Best);
 }
 
 #[test]

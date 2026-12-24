@@ -9,7 +9,7 @@
 </script>
 
 <script lang="ts">
-  // The rating pool as a chip that switches (owner, 2026-12-18): its full name and a chevron; a
+  // The rating pool as a chip that switches: its full name and a chevron; a
   // short menu of the pools there are rated games for, each with its latest rating and its games.
   // With a single pool (the filters left one) the chip is plain and says it follows the filters.
   import ChevronDown from "@lucide/svelte/icons/chevron-down";

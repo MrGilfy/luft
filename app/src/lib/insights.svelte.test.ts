@@ -1,5 +1,8 @@
+import { render } from "svelte/server";
 import { describe, expect, it } from "vitest";
-import { readFilters, sample, toFilter } from "./insights.svelte";
+import UpdateLine from "../components/insights/UpdateLine.svelte";
+import type { AnalysisStatus } from "./ipc";
+import { readFilters, sample, toFilter, updateState } from "./insights.svelte";
 
 describe("insights", () => {
   it("shows numbers by sample size", () => {
@@ -36,5 +39,28 @@ describe("insights", () => {
     });
     expect(readFilters({ source: "all", time: "all", color: "white", period: "12m", computers: false })).toMatchObject({ sources: [], times: [], colors: ["white"], period: "365", opponents: "people" });
     expect(readFilters(null)).toMatchObject({ sources: [], period: "all" });
+  });
+});
+
+describe("games with an earlier version's rating", () => {
+  const status = (over: Partial<AnalysisStatus> = {}): AnalysisStatus => ({ state: "running", game_id: 1, done: 3, total: 80, queued: 20, held: false, error: null, remaining_s: 120, ...over });
+  const old = (games: number, waiting: number) => ({ games, waiting, ms: games * 9000 });
+
+  it("offers Update all until every game is asked for, then says that it runs or is paused", () => {
+    expect(updateState(old(0, 0), status(), false)).toBe("none");
+    expect(updateState(old(287, 0), status({ state: "idle", queued: 0 }), false)).toBe("ask");
+    expect(updateState(old(300, 13), status(), false), "the newest ones run by themselves").toBe("ask");
+    expect(updateState(old(287, 287), status(), false)).toBe("running");
+    expect(updateState(old(287, 287), status({ held: true, state: "idle" }), false)).toBe("held");
+    expect(updateState(old(287, 287), status({ state: "idle", queued: 0 }), false), "stopped").toBe("ask");
+    expect(updateState(old(287, 0), status({ state: "no-engine", queued: 0 }), true)).toBe("plain");
+  });
+
+  it("says what the numbers rest on, also with no game rated again yet", () => {
+    const line = (analyzed: number, o = old(287, 0)) => render(UpdateLine, { props: { analyzed, outdated: o } }).body.replace(/<!--.*?-->/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    expect(line(20)).toBe("Based on 20 games. 287 older games use the previous rating. Update all, about 43 min");
+    expect(line(0)).toBe("287 games use the previous rating. Update all, about 43 min");
+    expect(line(1, old(1, 0))).toBe("Based on 1 game. 1 older game uses the previous rating. Update all, under a minute");
+    expect(line(307, old(0, 0))).toBe("");
   });
 });

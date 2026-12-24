@@ -17,15 +17,23 @@ npx tauri dev       # development build with live reload
 npx tauri build     # release build
 ```
 
+**A development build has its own data:** settings, games and logins live in directories named
+`luft-dev` (Linux: `~/.config/luft-dev` and `~/.local/share/luft-dev`; Windows: the app's folders
+with `-dev` added), so it never changes those of an installed Luft. It starts empty. Any build with
+debug assertions counts as one.
+
+**The database:** before a newer Luft raises it to a new schema, it writes a copy next to it
+(`luft.sqlite.backup-<time>-v<schema>`, the newest three are kept) and reads it back; without a good
+copy nothing is changed. To go back to an older version, close Luft, move `luft.sqlite`,
+`luft.sqlite-wal` and `luft.sqlite-shm` away and rename the copy to `luft.sqlite`.
+
 **Release builds** (anything given to others: Linux, Windows, the self-test, packages) first
 source `packaging/release-env.sh` in the shell that builds. It remaps the build machine's paths
-(repository, Cargo, rustup, home folder), which Rust otherwise writes into the binary, and
-`publish/check.sh --binaries` then checks the built files for personal terms:
+(repository, Cargo, rustup, home folder), which Rust otherwise writes into the binary:
 
 ```sh
 . packaging/release-env.sh    # from the repository root, once per shell
 cd app && npx tauri build
-../publish/check.sh --binaries
 ```
 
 The interface alone also runs in a normal browser with sample data, for design work:
@@ -71,7 +79,6 @@ packaging/windows/fetch-stockfish.sh     # the official Stockfish build, checked
 . packaging/release-env.sh               # no local paths in the binaries
 cd app
 npx tauri build --runner cargo-xwin --target x86_64-pc-windows-msvc
-../publish/check.sh --binaries
 ```
 
 Cross-building needs `makensis` 3 whose x86 stubs and plugins come from the same build as the

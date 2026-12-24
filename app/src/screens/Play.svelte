@@ -14,6 +14,7 @@
   import Choice from "../components/Choice.svelte";
 
   const platforms: Platform[] = ["chesscom", "lichess"];
+  const page = $derived(app.pages[app.platform]);
   /** Games are imported only for a linked account; without one the bar says so. */
   const linked = $derived(!!settings.value.accounts[app.platform]);
   const sideLabel = $derived(app.sidebarHidden ? m.play.showSidebar : m.play.hideSidebar);
@@ -66,6 +67,10 @@
     void ipc.playSetBounds({ x: r.left, y: r.top, width: r.width, height: r.height });
   }
 
+  // Our page in place of one that cannot be reached: the keyboard on its button.
+  let again = $state<HTMLButtonElement>();
+  $effect(() => again?.focus());
+
   // Show the chosen platform; hide all pages when leaving the play screen.
   $effect(() => {
     void ipc.playShow(app.platform);
@@ -102,14 +107,14 @@
     <button class="btn sm icon-sm ghost play-btn" title={m.play.back} aria-label={m.play.back} onclick={() => ipc.playBack()}>
       <ArrowLeft size={18} strokeWidth={2} />
     </button>
-    <button class="btn sm icon-sm ghost play-btn" title={m.play.reload} aria-label={m.play.reload} onclick={() => ipc.playReload()}>
+    <button class="btn sm icon-sm ghost play-btn" title={m.play.reload} aria-label={m.play.reload} onclick={() => app.tryAgain(ipc.playReload)}>
       <RotateCw size={18} strokeWidth={1.9} />
     </button>
-    <button class="btn sm icon-sm ghost play-btn" title={m.play.home} aria-label={m.play.home} onclick={() => ipc.playHome()}>
+    <button class="btn sm icon-sm ghost play-btn" title={m.play.home} aria-label={m.play.home} onclick={() => app.tryAgain(ipc.playHome)}>
       <House size={18} strokeWidth={1.9} />
     </button>
     <span class="hint" aria-live="polite">
-      <!-- Nothing when all is well (owner, 2026-12-18: "Finished games are imported automatically"
+      <!-- Nothing when all is well ("Finished games are imported automatically"
            removed); a status after an import, or what to do when no account is linked. -->
       {#if status}{status}{:else if !linked}{fmt(m.play.importUnlinked, { site: m.sites[app.platform] })}
         <button class="link-btn" onclick={() => app.showSettings("accounts")}>{m.play.linkAccount}</button>{/if}
@@ -125,11 +130,21 @@
   </div>
 
   <!-- Reserved area. In the app the native page covers it completely; what is drawn here is
-       only visible while the page loads or in the browser preview. -->
-  <div class="embed" bind:this={area}>
-    <div class="ph">
-      <strong>{fmt(m.play.loading, { site: m.sites[app.platform] })}</strong>
-      {inApp ? m.play.embedNote : m.play.previewOnly}
-    </div>
+       only visible while the page loads, when it cannot be reached, or in the browser preview. -->
+  <div class="embed" class:off={page !== "shown"} bind:this={area}>
+    {#if page === "shown"}
+      <div class="ph">
+        <strong>{fmt(m.play.loading, { site: m.sites[app.platform] })}</strong>
+        {inApp ? m.play.embedNote : m.play.previewOnly}
+      </div>
+    {:else}
+      <!-- The native page is hidden while it cannot be reached. -->
+      <div class="page-empty" role="status">
+        <h2>{fmt(m.play.unreachableTitle, { site: m.sites[app.platform] })}</h2>
+        <p>{m.play.unreachableBody}</p>
+        <p>{m.play.unreachableRest}</p>
+        <div><button class="btn md primary" bind:this={again} aria-busy={page === "trying"} onclick={() => app.tryAgain(ipc.playReload)}>{page === "trying" ? m.play.trying : m.play.tryAgain}</button></div>
+      </div>
+    {/if}
   </div>
 </section>

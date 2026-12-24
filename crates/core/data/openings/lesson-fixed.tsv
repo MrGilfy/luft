@@ -1,0 +1,21 @@
+# Opening lessons: moves whose sentence is written by hand (the app's text catalog, lessons.fixed),
+# because a rule would tell only half of why they are played. Columns, separated by tabs: position
+# (FEN without move counters) | move (UCI) | key of the sentence | whose move it is for the learner
+# (yours, theirs) | where it is
+r1b1kb1r/p1ppqppp/2p5/3nP3/2P5/8/PP2QPPP/RNB1KB1R b KQkq -	c8a6	scotch-ba6	theirs	Scotch Game 8…Ba6
+r1bqk2r/p1p2ppp/2p2n2/3p4/1b2P3/2NB4/PPP2PPP/R1BQK2R w KQkq -	e4d5	four-knights-exd5	yours	Four Knights Game 8.exd5
+rnbqkbnr/pppp1ppp/8/8/4Pp2/8/PPPP2PP/RNBQKBNR w KQkq -	g1f3	kings-gambit-nf3	yours	King's Gambit 3.Nf3
+rnbqkbnr/pppp1ppp/8/8/3pP3/8/PPP2PPP/RNBQKBNR w KQkq -	c2c3	danish-c3	yours	Danish Gambit 3.c3
+rnbqkbnr/pppp1ppp/8/8/4P3/2p5/PP3PPP/RNBQKBNR w KQkq -	f1c4	danish-bc4	yours	Danish Gambit 4.Bc4
+rnbqkbnr/pppp1ppp/8/8/2B1P3/8/PB3PPP/RN1QK1NR b KQkq -	g8f6	danish-nf6	theirs	Danish Gambit 5…Nf6
+rnbqk2r/pppp1ppp/5n2/8/1bB1P3/2N5/PB3PPP/R2QK1NR w KQkq -	d1b3	danish-qb3	yours	Danish Gambit 7.Qb3
+r1bqk2r/pp3ppp/2nbpn2/2pp4/3P1B2/2P1PN2/PP1N1PPP/R2QKB1R w KQkq -	f4g3	london-bg3	yours	London System 7.Bg3
+r1bq1rk1/pp1nbppp/2p1pn2/6B1/2BP4/2N1PN2/PP3PPP/2RQK2R b K -	f6d5	queens-gambit-nd5	theirs	Queen's Gambit 9…Nd5
+rn1q1rk1/1ppbbppp/p3pn2/8/P1pP4/5NP1/1PQ1PPBP/RNB2RK1 w - -	c2c4	catalan-qxc4	yours	Catalan Opening 9.Qxc4
+rnb1kb1r/ppp2pp1/3ppq1p/8/3PP3/2N5/PPP2PPP/R2QKBNR w KQkq -	d1d2	trompowsky-qd2	yours	Trompowsky Attack 6.Qd2
+rnbqkb1r/ppp1pppp/5n2/8/3Pp3/2N5/PPP2PPP/R1BQKBNR w KQkq -	f2f3	blackmar-diemer-f3	yours	Blackmar-Diemer Gambit 4.f3
+r1bq1rk1/pp2ppbp/2n2np1/2pp4/5P2/1P2PN2/PBPPB1PP/RN1Q1RK1 w - -	f3e5	bird-ne5	yours	Bird Opening 8.Ne5
+rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq -	f7f5	latvian-f5	yours	Latvian Gambit 2…f5
+rnbqkb1r/p2ppppp/5n2/1PpP4/8/8/PP2PPPP/RNBQKBNR b KQkq -	a7a6	benko-a6	yours	Benko Gambit 4…a6
+rnbq1rk1/ppp1bppp/4pn2/8/2pP4/5NP1/PPQ1PPBP/RNB2RK1 b - -	a7a6	catalan-a6	theirs	Catalan Opening 7…a6
+rnbqkb1r/pppp1ppp/5n2/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq -	f3e5	petrov-nxe5	theirs	Petrov's Defense 3.Nxe5

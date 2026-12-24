@@ -34,6 +34,8 @@ export const CLASSES: MoveClass[] = [
 export const PROBLEMS: MoveClass[] = ["inaccuracy", "mistake", "miss", "blunder"];
 /** Classes worth a symbol in the graph and the move list besides the problems. */
 export const HIGHLIGHTS: MoveClass[] = ["brilliant", "great"];
+/** Classes after which the review offers the engine's best move ("Show best move", B). */
+export const BEST_SHOWN: MoveClass[] = [...PROBLEMS, "excellent", "good"];
 
 const INK = "var(--badge-ink)";
 

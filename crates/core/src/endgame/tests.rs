@@ -33,8 +33,8 @@ fn every_drill_starts_from_its_goals_result_and_reaches_it_in_time() {
 #[test]
 fn positions_from_a_scan_play_out_as_drills() {
     let Some(tb) = tables() else { return };
-    // Rook against pawn, the rook side to move and winning (as found in a game).
-    for fen in ["R7/1K6/5k2/8/6p1/8/8/8 w - - 1 52", "5R2/8/4K3/8/8/6p1/6k1/8 w - - 4 57", "7R/8/8/5K2/8/6p1/8/6k1 w - - 8 59", "7R/8/8/8/5K2/8/6p1/6k1 w - - 0 60"] {
+    // Rook against pawn, the rook side to move and winning.
+    for fen in ["8/1R6/3K4/8/7k/6p1/8/8 w - - 2 56", "8/8/4R3/8/8/3p4/2k5/6K1 w - - 1 48", "8/8/8/2R5/7K/1p6/4k3/8 w - - 0 53", "8/8/3R4/8/6k1/4p3/K7/8 w - - 4 61"] {
         let p = pos(fen);
         let goal = super::scan::goal_for(&p, tb.result(&p).unwrap()).unwrap();
         assert_eq!(goal, Goal::Win, "{fen}");

@@ -1,0 +1,202 @@
+# "What if …?" in the opening lessons: what opponents often play instead of the lesson's move, the
+# most frequent first, at most five a lesson. Every answer is checked with Stockfish 19.
+# The sentences are in the app's text catalog under the entry's id (openings.lesson.whatIf.says).
+# Columns, separated by tabs (moves in SAN, "-" for none):
+# id | lesson | the lesson's moves up to there | their move | the answer explained | other right
+# answers | playable, but there is a stronger move | a move to avoid there | how it may go on |
+# of 100 games under 1400 that start with the lesson's first moves, how many leave it here
+# (Lichess, November 2026, CC0) |
+# right answers that lead into a position a lesson teaches: your move, how it goes on, "=" and the
+# lesson, "weaker" when the answer explained is clearly stronger; several separated by "; " |
+# right moves of the opening itself: worth no less here than in the lesson's own line, though the
+# answer explained is stronger
+# The lists are made by the example lesson_answers (--write).
+italian-nf6	italian	e4 e5 Nf3 Nc6 Bc4	Nf6	d3	Ng5 d4	Nc3 Qe2 O-O	c3	Bc5 c3 d6 O-O O-O	23	-	-
+italian-d6-early	italian	e4 e5 Nf3	d6	d4	Bc4 c3 h3	Nc3 a4 Bd3	-	exd4 Nxd4 Nf6 Nc3	13	d4=philidor	Bc4 c3 h3
+italian-nf6-early	italian	e4 e5 Nf3	Nf6	Nxe5	d4 Nc3	c3 d3 a3 Be2 h3 g3	Bc4	d6 Nf3 Nxe4 d4 d5 Bd3	11	Nxe5=petrov	-
+italian-h6	italian	e4 e5 Nf3 Nc6 Bc4	h6	d4	O-O d3 Bb3 c3 h3	Nc3 Bb5 Qe2 a4 a3 Bd5	-	exd4 Nxd4 Nf6 Nc3	10	-	d3 Bb3 c3 h3
+italian-d6	italian	e4 e5 Nf3 Nc6 Bc4	d6	c3	O-O Nc3 d4 h3 Bb3	a4 a3 Bb5 d3 Qe2	-	Be7 d3 Nf6 O-O O-O Re1	4	-	h3 Bb3
+alekhine-nc3	alekhine	e4 Nf6	Nc3	e5	e6 d6	d5	Nd5	Nf3 Nc6 d4 exd4 Nxd4 Bb4	39	d6 d4 g6=pirc weaker; e5=vienna	e6
+alekhine-nf3	alekhine	e4 Nf6	Nf3	Nxe4	d6 e5	-	Nd5	d3 Nf6 d4 d5 Bd3 e6	11	e5=petrov weaker	d6
+alekhine-c4	alekhine	e4 Nf6 e5 Nd5	c4	Nb6	-	-	d6	d4 d6 exd6 exd6 Nf3 Be7	6	-	-
+alekhine-bc4	alekhine	e4 Nf6	Bc4	Nxe4	e5 d6	e6	Nd5	Bxf7+ Kxf7 Qh5+ Kg8 Qd5+ e6 Qxe4 d5	6	e5=bishops-opening weaker	d6
+kia-d5	kia	Nf3	d5	g3	d4 e3 b3 c3 c4 d3	h3 a3 b4 a4 Nc3 Na3 h4	-	Nf6 Bg2 e6 O-O Be7 d3	38	c4=reti	d3
+kia-nc6	kia	Nf3	Nc6	g3	d4 e4 d3 c3	c4 Nc3 a3 h3 e3 a4	-	e5 d3 d5 Bg2 Nf6 O-O	13	c3 e5 e4=ponziani weaker	d3
+kia-e5	kia	Nf3	e5	Nxe5	e4	d3	g3	d6 Nf3 Nf6 g3 Be7 Bg2	8	-	-
+petrov-nc3	petrov	e4 e5 Nf3 Nf6	Nc3	Nc6	d6	Bb4	-	Bc4 Nxe4 Nxe4 d5 Bd3 dxe4 Bxe4	21	d6 d4 Nbd7=philidor weaker; Nc6=four-knights	-
+petrov-bc4-early	petrov	e4 e5	Bc4	Nf6	Bc5 Nc6 d6	c6 a6	-	d3 Nc6 Nf3 Bc5 O-O O-O	11	Nf6=bishops-opening	d6
+petrov-bc4	petrov	e4 e5 Nf3 Nf6	Bc4	Nxe4	Nc6 d6	-	-	Nxe5 d5 Be2 Bd6 Nf3 O-O	11	-	Nc6 d6
+petrov-qe2	petrov	e4 e5 Nf3 Nf6 Nxe5 d6 Nf3 Nxe4	Qe2	Qe7	-	-	d5	d3 Nf6 Nc3 Nc6 Bg5 Qxe2+ Bxe2	7	-	-
+petrov-d4-early	petrov	e4 e5	d4	exd4	-	-	Nf6	Qxd4 Nc6 Qe3 Nf6 Nc3 Bb4	7	-	-
+pirc-nf3	pirc	e4 d6	Nf3	Nf6	c5 g6 e5	Nd7 Nc6 c6 a6	-	Nc3 g6 d4 Bg7 Be2 O-O	33	c5=sicilian; e5=philidor weaker	g6
+pirc-bc4	pirc	e4 d6	Bc4	Nf6	e6 c5 c6 g6 Nd7	e5 a6 Nc6 h6	-	d3 g6 Nf3 Bg7 O-O O-O	10	-	g6 Nd7
+pirc-e5	pirc	e4 d6 d4 Nf6	e5	dxe5	Nd5	-	g6	dxe5 Qxd1+ Kxd1 Ng4 Ke1 Nxe5	5	Nd5=alekhine weaker	-
+kings-indian-bf4	kings-indian	d4 Nf6	Bf4	g6	d5 e6 b6 c6 d6 a6 Nc6	h6 c5 Nh5 a5 b5 Nd5	-	e3 Bg7 Nf3 O-O Be2 d6	25	d5=london	Nc6
+kings-indian-nf3	kings-indian	d4 Nf6	Nf3	g6	d5 e6 a6 c6 b6 h6 d6	a5 c5 b5 Na6	-	c4 Bg7 Nc3 O-O e4 d6	16	-	d6
+kings-indian-nc3	kings-indian	d4 Nf6	Nc3	d5	e6 d6 g6	-	-	Bf4 a6 e3 e6 Nf3 c5	13	d6 e4 g6=pirc weaker; e6 e4 d5=french weaker; g6 e4 d6=pirc weaker	-
+four-knights-d6	four-knights	e4 e5 Nf3	d6	d4	Nc3 Bd3	Bc4 c3 h3 a4	-	exd4 Nxd4 Nf6 Nc3	13	d4=philidor	Nc3 Bd3
+four-knights-bc5	four-knights	e4 e5 Nf3 Nc6 Nc3	Bc5	Nxe5	-	a3 Bc4 h3 Bb5	d4	Nxe5 d4 Bd6 dxe5 Bxe5 Bd3	13	-	-
+four-knights-nf6	four-knights	e4 e5 Nf3	Nf6	Nxe5	d4 Nc3	c3 d3 a3 Be2 h3 g3	-	d6 Nf3 Nxe4 d4 d5 Bd3	11	Nxe5=petrov	-
+four-knights-nxd4	four-knights	e4 e5 Nf3 Nc6 Nc3 Nf6 d4 exd4 Nxd4	Nxd4	Qxd4	-	-	-	d6 Bf4 Be7 O-O-O O-O	10	-	-
+four-knights-bb4	four-knights	e4 e5 Nf3 Nc6 Nc3	Bb4	Nd5	Bd3 d4	Bc4 a3 g3 a4 Bb5 Be2	-	Bc5 Bc4 Nf6 d3	5	-	Bd3 d4
+philidor-bc4	philidor	e4 e5 Nf3 d6	Bc4	Be7	Nf6	Nc6 Be6 a6 a5 Nd7	-	d4 exd4 Nxd4 Nf6 Nc3 O-O	25	-	-
+philidor-bc4-early	philidor	e4 e5	Bc4	Nf6	Bc5 Nc6 c6 d6	a6	-	d3 Bc5 Nf3 d6 O-O O-O	11	Nf6=bishops-opening	c6 d6
+philidor-nc3	philidor	e4 e5 Nf3 d6	Nc3	Nf6	c5 h6 Nd7	c6 Be7 Nc6 a6	-	d4 Nbd7 Bc4 Be7	11	-	-
+philidor-dxe5	philidor	e4 e5 Nf3 d6 d4 Nf6	dxe5	Nxe4	-	-	Nbd7	exd6 Bxd6 Nc3 Nxc3 bxc3 O-O	8	-	-
+philidor-d4-early	philidor	e4 e5	d4	exd4	d6	-	-	Qxd4 Nc6 Qe3 Nf6 Nc3 Bb4	7	-	d6
+ponziani-exd4	ponziani	e4 e5 Nf3 Nc6 c3 Nf6 d4	exd4	e5	Bd3	Bb5 Bg5	-	Nd5 cxd4 d6 Bc4	18	-	-
+ponziani-bc5	ponziani	e4 e5 Nf3 Nc6 c3	Bc5	d4	Nxe5 Bc4	Bb5	-	exd4 cxd4 Bb6 Nc3 d6 Bb5	16	Bc4=italian weaker	Nxe5
+ponziani-d6-early	ponziani	e4 e5 Nf3	d6	d4	c3 Bd3	Nc3 Bc4 h3 a4	-	exd4 Nxd4 Nf6 Nc3	13	d4=philidor	c3 Bd3
+ponziani-nf6	ponziani	e4 e5 Nf3	Nf6	Nxe5	d4 Nc3 c3	d3 a3 Be2 h3 g3	-	d6 Nf3 Nxe4 d4 d5 Bd3	11	Nxe5=petrov	c3
+ponziani-d6	ponziani	e4 e5 Nf3 Nc6 c3	d6	d4	Bc4	Be2 Bb5 Qc2	-	Nf6 Bd3 Be7 O-O O-O h3	6	-	-
+nimzowitsch-nf3	nimzowitsch	e4 Nc6	Nf3	e5	-	d6 d5 a6	-	Bc4 Bc5 c3 Nf6 d3 d6	41	-	-
+nimzowitsch-bc4	nimzowitsch	e4 Nc6	Bc4	e6	Nf6	e5 a6 d6	d5	Nf3 d5 exd5 exd5 Bb3 Nf6	11	-	-
+nimzowitsch-nc3	nimzowitsch	e4 Nc6	Nc3	e5	-	Nd4 d6	d5	Nf3 Nf6 Bc4 Nxe4 Nxe4 d5	10	-	-
+nimzowitsch-exd5	nimzowitsch	e4 Nc6 d4 d5	exd5	Qxd5	-	-	Bf5	Nf3 Bg4 Be2 O-O-O	5	-	-
+sicilian-bc4-early	sicilian	e4 c5	Bc4	e6	a6 Nf6 d6 Nc6 Qc7 g6	h6 Qa5 b6 Qb6	-	Nf3 Nf6 d3 d5 exd5 exd5	17	-	-
+sicilian-bc4	sicilian	e4 c5 Nf3 d6	Bc4	Nf6	e6 a6	Nc6 g6 Qc7 Bd7 Nd7 Qb6	-	Nc3 a6 d4 cxd4 Nxd4 e6	14	-	a6
+sicilian-d4	sicilian	e4 c5	d4	cxd4	-	-	d6	Qxd4 Nc6 Qd1 Nf6 Nc3 g6	11	-	-
+sicilian-nc3	sicilian	e4 c5	Nc3	d6	Nc6 g6 Qc7 a6 e6	h6 h5 e5 Qb6 Nf6	-	Nf3 Nf6 d4 cxd4 Nxd4 a6	9	-	-
+qga-bf4	qga	d4 d5	Bf4	Nf6	c5 e6 Bf5 g6	Nd7 h6 c6 a6 Nc6 Bd7 Be6 Bg4 a5	-	e3 e6 Nf3 c5 c3 Nc6	26	Nf6=london	-
+qga-nf3	qga	d4 d5	Nf3	Nf6	e6 Nd7 h6 a6 c5	c6 Bf5 Nc6 a5 g6 b6 b5 Bg4 Bd7	-	c4 dxc4 e3 e6 Bxc4 c5	16	-	c5
+qga-nc3-early	qga	d4 d5	Nc3	Nf6	c5 Nc6 Bf5 e6	c6 a5 a6 g6 b6 h6 f5 Qd6	-	Bf4 c5 e3 cxd4 exd4 a6	12	e6 e4 Nf6=french weaker	-
+qga-e4	qga	d4 d5 c4 dxc4	e4	e5	b5 Nf6	a6 Nc6 e6 c5	-	Nf3 exd4 Bxc4 Nc6 O-O Be6	9	-	-
+qga-nc3	qga	d4 d5 c4 dxc4	Nc3	Nf6	a6 e5 c6	c5 e6	-	Nf3 a6 e4 b5	6	-	-
+qgd-bf4	qgd	d4 d5	Bf4	e6	c5 Nf6 Bf5 g6	Nd7 h6 c6 a6 Nc6 Bd7 Be6 Bg4 a5	-	e3 Bd6 Bxd6 Qxd6 Nf3 Nf6	26	Nf6=london	-
+qgd-nf3	qgd	d4 d5	Nf3	Nf6	e6 Nd7 h6 a6	c5 c6 Bf5 Nc6 a5 g6 b6 b5 Bg4 Bd7	-	c4 e6 Nc3 Be7 Bg5 O-O	16	-	-
+qgd-nc3	qgd	d4 d5	Nc3	Nf6	c5 Nc6 Bf5 e6	c6 a5 a6 g6 b6 h6 f5 Qd6	-	Bf4 c5 e3 cxd4 exd4 a6	12	e6 e4 Nf6=french weaker	-
+slav-bf4	slav	d4 d5	Bf4	Nf6	c5 e6 Bf5 g6 c6	Nd7 h6 a6 Nc6 Bd7 Be6 Bg4 a5	-	e3 c6 Nf3 Bf5 Bd3 e6	26	Nf6=london	c6
+slav-nf3	slav	d4 d5	Nf3	Nf6	e6 Nd7 h6 a6	c5 c6 Bf5 Nc6 a5 g6 b6 b5 Bg4 Bd7	-	c4 c6 Nc3 dxc4 a4 Bf5	16	-	-
+slav-nc3-early	slav	d4 d5	Nc3	Nf6	c5 Nc6 Bf5 c6 e6	a5 a6 g6 b6 h6 f5 Qd6	-	Bf4 c5 e3 cxd4 exd4 a6	12	e6 e4 Nf6=french weaker	c6
+slav-nc3	slav	d4 d5 c4 c6	Nc3	Nf6	dxc4 e6	g6 a6 e5 h6 a5	-	Nf3 dxc4 a4 Bf5 e3 e6	11	-	-
+semi-slav-bf4	semi-slav	d4 d5	Bf4	Nf6	c5 e6 Bf5 g6 Nd7 c6	h6 a6 Nc6 Bd7 Be6 Bg4 a5	-	e3 e6 Nf3 Bd6 Bg3 O-O	26	Nf6=london	Nd7 c6
+semi-slav-nf3	semi-slav	d4 d5	Nf3	Nf6	e6 Nd7 h6 a6	c5 c6 Bf5 Nc6 a5 g6 b6 b5 Bg4 Bd7	-	c4 c6 Nc3 e6 e3 Nbd7	16	-	-
+semi-slav-nc3-early	semi-slav	d4 d5	Nc3	Nf6	c5 Nc6 Bf5 c6 e6	a5 a6 g6 b6 h6 f5 Qd6	-	Bf4 c5 e3 cxd4 exd4 a6	12	e6 e4 Nf6=french weaker	c6
+semi-slav-nc3	semi-slav	d4 d5 c4 c6	Nc3	Nf6	dxc4 e6	g6 a6 e5 h6 a5	-	Nf3 e6 e3 Nbd7	11	-	-
+tarrasch-bf4	tarrasch	d4 d5	Bf4	c5	Nf6 e6 Bf5 g6	Nd7 h6 c6 a6 Nc6 Bd7 Be6 Bg4 a5	-	e3 Nc6 c3 Nf6 Nf3 e6	26	Nf6=london	-
+tarrasch-nf3-early	tarrasch	d4 d5	Nf3	e6	Nf6 Nd7 h6 a6 c5	c6 Bf5 Nc6 a5 g6 b6 b5 Bg4 Bd7	-	c4 c5 cxd5 exd5 Nc3 Nc6	16	-	c5
+tarrasch-nc3	tarrasch	d4 d5	Nc3	Nf6	c5 Nc6 Bf5 e6	c6 a5 a6 g6 b6 h6 f5 Qd6	-	Bf4 c5 e3 cxd4 exd4 a6	12	e6 e4 Nf6=french weaker	-
+tarrasch-nf3	tarrasch	d4 d5 c4 e6 Nc3 c5	Nf3	cxd4	Nf6 Nc6	dxc4 Be7	-	Nxd4 e5 Ndb5 a6	3	-	-
+albin-bf4	albin	d4 d5	Bf4	Nf6	c5 e6 Bf5 g6 Nc6 Be6 Qd7	Nd7 h6 c6 a6 Bd7 Bg4 a5	e5	e3 c5 c3 Nc6 Nf3 e6	26	Nf6=london	Nc6 Be6 Qd7
+albin-nf3	albin	d4 d5	Nf3	Nf6	e6 Nd7 h6 a6 Nc6 Be6 Qd7	c5 c6 Bf5 a5 g6 b6 b5 Bg4 Bd7	e5	c4 e6 Nc3 Be7 Bg5 O-O	16	-	Nc6 Be6 Qd7
+albin-nc3	albin	d4 d5 c4 e5	Nc3	dxc4	exd4	c6	-	dxe5 Qxd1+ Nxd1 Nc6 Nf3 Be6	4	-	-
+albin-e3	albin	d4 d5 c4 e5	e3	exd4	dxc4 Nc6 Be6	Bb4 Nd7	Qd7	exd4 Nf6 Nc3 Bb4	4	-	Nc6 Be6
+grunfeld-bf4	grunfeld	d4 Nf6	Bf4	g6	d5 e6 b6 c6 d6 a6 c5	h6 Nc6 Nh5 a5 b5 Nd5	-	e3 Bg7 Nf3 O-O c4 d5	25	d5=london	c5
+grunfeld-nf3	grunfeld	d4 Nf6	Nf3	g6	d5 e6 a6 c6 b6 h6	a5 c5 d6 b5 Na6	-	c4 Bg7 Nc3 d5 cxd5 Nxd5	16	-	-
+grunfeld-nc3	grunfeld	d4 Nf6	Nc3	d5	e6 d6 g6	-	-	Bf4 a6 e3 e6 Nf3 c5	13	d6 e4 g6=pirc weaker; e6 e4 d5=french weaker; g6 e4 d6=pirc weaker	-
+nimzo-indian-bf4	nimzo-indian	d4 Nf6	Bf4	e6	d5 g6 b6 c6 d6 a6	h6 Nc6 c5 Nh5 a5 b5 Nd5	-	e3 c5 c3 d5 Nf3 Nc6	25	d5=london	-
+nimzo-indian-nf3	nimzo-indian	d4 Nf6	Nf3	e6	d5 a6 g6 c6 b6 h6	a5 c5 d6 b5 Na6	-	c4 Bb4+ Bd2 Qe7 g3 Nc6	16	-	-
+nimzo-indian-nc3	nimzo-indian	d4 Nf6	Nc3	d5	e6 d6 g6	-	-	Bf4 a6 e3 e6 Nf3 c5	13	d6 e4 g6=pirc weaker; e6 e4 d5=french weaker; g6 e4 d6=pirc weaker	-
+queens-indian-bf4	queens-indian	d4 Nf6	Bf4	e6	d5 g6 b6 c6 d6 a6	h6 Nc6 c5 Nh5 a5 b5 Nd5	-	e3 b6 Nf3 Bb7 Be2 Be7	25	d5=london	-
+queens-indian-nf3	queens-indian	d4 Nf6	Nf3	e6	d5 a6 g6 c6 b6 h6	a5 c5 d6 b5 Na6	-	c4 b6 g3 Ba6 b3 Bb4+	16	-	-
+queens-indian-nc3-early	queens-indian	d4 Nf6	Nc3	d5	e6 d6 g6	-	-	Bf4 a6 e3 e6 Nf3 c5	13	d6 e4 g6=pirc weaker; e6 e4 d5=french weaker; g6 e4 d6=pirc weaker	-
+queens-indian-nc3	queens-indian	d4 Nf6 c4 e6	Nc3	Bb4	d5 c5	-	b6	e3 O-O Bd3 d5 Nf3 c5	13	c5 d5 exd5=benoni weaker; d5=qgd; Bb4=nimzo-indian	-
+bogo-indian-bf4	bogo-indian	d4 Nf6	Bf4	e6	d5 g6 b6 c6 d6 a6 Nc6	h6 c5 Nh5 a5 b5 Nd5	-	e3 c5 c3 d5 Nf3 Nc6	25	d5=london	Nc6
+bogo-indian-nf3	bogo-indian	d4 Nf6	Nf3	e6	d5 a6 g6 c6 b6 h6	a5 c5 d6 b5 Na6	-	c4 Bb4+ Bd2 Qe7 g3 Nc6	16	-	-
+bogo-indian-nc3-early	bogo-indian	d4 Nf6	Nc3	d5	e6 d6 g6	-	-	Bf4 a6 e3 e6 Nf3 c5	13	d6 e4 g6=pirc weaker; e6 e4 d5=french weaker; g6 e4 d6=pirc weaker	-
+bogo-indian-nc3	bogo-indian	d4 Nf6 c4 e6	Nc3	Bb4	d5 c5	-	-	e3 O-O Bd3 d5 Nf3 c5	13	c5 d5 exd5=benoni weaker; d5=qgd; Bb4=nimzo-indian	-
+ruy-lopez-nf6	ruy-lopez	e4 e5 Nf3 Nc6 Bb5	Nf6	O-O	d3 Nc3 d4	Qe2 Bxc6 a4 b3 h3 a3 c3 Ba4	-	Nxe4 Re1 Nd6 Nxe5 Be7 Bf1	16	-	-
+ruy-lopez-d6-early	ruy-lopez	e4 e5 Nf3	d6	d4	-	Nc3 Bc4 c3 h3 a4 Bd3	Bb5	exd4 Nxd4 Nf6 Nc3	13	d4=philidor	-
+ruy-lopez-d6	ruy-lopez	e4 e5 Nf3 Nc6 Bb5	d6	d4	Nc3 O-O h3 Ba4	a3 b3 Bxc6 d3 c4 c3	-	exd4 Nxd4 Bd7 Nc3 Nf6 O-O	12	-	O-O h3 Ba4
+ruy-lopez-nf6-early	ruy-lopez	e4 e5 Nf3	Nf6	Nxe5	d4 Nc3	c3 d3 a3 Be2 h3 g3	Bb5	d6 Nf3 Nxe4 d4 d5 Bd3	11	Nxe5=petrov	-
+ruy-lopez-b5	ruy-lopez	e4 e5 Nf3 Nc6 Bb5 a6 Ba4	b5	Bb3	-	-	O-O	Nf6 O-O Be7 Re1 O-O c3	7	-	-
+scotch-nxd4	scotch	e4 e5 Nf3 Nc6 d4 exd4 Nxd4	Nxd4	Qxd4	-	-	-	d6 Nc3 Nf6 Bf4 Be7 O-O-O	21	-	-
+scotch-d6-early	scotch	e4 e5 Nf3	d6	d4	c4	Nc3 Bc4 c3 h3 a4 Bd3	-	exd4 Nxd4 Nf6 Nc3	13	d4=philidor	c4
+scotch-nf6	scotch	e4 e5 Nf3	Nf6	Nxe5	d4 Nc3	c3 d3 a3 Be2 h3 g3	-	d6 Nf3 Nxe4 d4 d5 Bd3	11	Nxe5=petrov	-
+scotch-d6	scotch	e4 e5 Nf3 Nc6 d4	d6	d5	Nc3 Bb5 c4 b3	c3 dxe5 h3 Be2 Be3 Bc4	-	Nce7 c4 Nf6 Nc3 g6 Be2	8	-	c4 b3
+scotch-bc5	scotch	e4 e5 Nf3 Nc6 d4 exd4 Nxd4	Bc5	Nb3	Be3 Nxc6	Nf3	-	Bb6 Nc3 Nf6 Qe2	5	-	-
+benoni-bf4	benoni	d4 Nf6	Bf4	g6	d5 e6 b6 c6 d6 a6 c5	h6 Nc6 Nh5 a5 b5 Nd5	-	e3 Bg7 Nf3 d6 Be2 c5	25	d5=london	c5
+benoni-nf3-early	benoni	d4 Nf6	Nf3	c5	d5 e6 a6 g6 c6 b6 h6 a5 d6	b5 Na6	-	d5 e6 c4 exd5 cxd5 d6	16	-	d6
+benoni-nc3	benoni	d4 Nf6	Nc3	d5	e6 d6 c5 g6	-	-	Bf4 a6 e3 e6 Nf3 c5	13	d6 e4 g6=pirc weaker; e6 e4 d5=french weaker; g6 e4 d6=pirc weaker	c5
+benko-bf4	benko	d4 Nf6	Bf4	g6	d5 e6 b6 c6 d6 a6 c5 b5	h6 Nc6 Nh5 a5 Nd5	-	e3 Bg7 Nf3 d6 Be2 c5	25	d5=london	c5 b5
+benko-nf3-early	benko	d4 Nf6	Nf3	c5	d5 e6 a6 g6 c6 b6 h6 a5 d6 b5	Na6	-	d5 b5 c4 g6 cxb5 a6	16	-	d6 b5
+benko-nc3	benko	d4 Nf6	Nc3	d5	e6 d6 c5 g6	-	-	Bf4 a6 e3 e6 Nf3 c5	13	d6 e4 g6=pirc weaker; e6 e4 d5=french weaker; g6 e4 d6=pirc weaker	c5
+budapest-bf4	budapest	d4 Nf6	Bf4	d5	e6 g6 b6 c6 d6 a6 Nc6	h6 c5 Nh5 a5 b5 Nd5	e5	e3 c5 c3 Nc6 Nf3 e6	25	d5=london	Nc6
+budapest-nf3	budapest	d4 Nf6	Nf3	d5	e6 a6 g6 c6 b6 h6 Nc6	a5 c5 d6 b5 Na6	e5	c4 e6 Nc3 Be7 Bg5 O-O	16	-	Nc6
+budapest-nc3	budapest	d4 Nf6	Nc3	d5	e6 d6 g6	-	e5	Bf4 a6 e3 e6 Nf3 c5	13	d6 e4 g6=pirc weaker; e6 e4 d5=french weaker; g6 e4 d6=pirc weaker	-
+budapest-nf3-late	budapest	d4 Nf6 c4 e5 dxe5 Ng4	Nf3	Nc6	Bc5	-	-	Bf4 Bb4+ Nbd2 Qe7 e3 Ngxe5	7	-	-
+bishops-opening-nc6	bishops-opening	e4 e5 Bc4	Nc6	d3	Nf3 a4 Nc3	Bb3 c3 h3 a3 Qf3 Ne2 Qh5 Bd5	-	Nf6 Nf3 Bc5 O-O d6 c3	28	Nf3=italian	-
+bishops-opening-d6	bishops-opening	e4 e5 Bc4	d6	Nf3	Nc3 d3 d4 a4 Bb3 Ne2 a3 c3 Qe2 h3	f3 Qf3 Qh5 Bd3 Na3 Be2	-	Nf6 Nc3 Be7 d4 exd4 Nxd4	8	-	-
+bishops-opening-d5	bishops-opening	e4 e5 Bc4 Nf6 d3	d5	exd5	-	-	Nf3	Nxd5 Nf3 Nc6 O-O	5	-	-
+old-indian-bf4	old-indian	d4 Nf6	Bf4	d6	d5 e6 g6 b6 c6 a6	h6 Nc6 c5 Nh5 a5 b5 Nd5	-	e3 Nbd7 Nf3 g6 Be2 Bg7	25	d5=london	-
+old-indian-nf3	old-indian	d4 Nf6	Nf3	d6	d5 e6 a6 g6 c6 b6 h6 a5 c5	b5 Na6	-	c4 Nbd7 Nc3 e5 e4 Be7	16	-	-
+old-indian-nc3	old-indian	d4 Nf6	Nc3	d5	e6 d6 g6 c6	-	-	Bf4 a6 e3 e6 Nf3 c5	13	d6 e4 g6=pirc weaker; e6 e4 d5=french weaker; g6 e4 d6=pirc weaker	c6
+old-indian-dxe5	old-indian	d4 Nf6 c4 d6 Nc3 e5	dxe5	dxe5	-	-	Nbd7	Qxd8+ Kxd8 Nf3 Nbd7	4	-	-
+dutch-bf4	dutch	d4 f5	Bf4	Nf6	e6 d6 Nc6 a6	c6 a5 b6 c5 d5 Na6 g6	-	e3 e6 Nf3 Be7 Be2 O-O	26	-	-
+dutch-c4	dutch	d4 f5	c4	Nf6	d6 e6 c6 b6	Na6 a5 a6 Nc6 c5	-	Nc3 e6 Nf3 Be7 e3 O-O	20	-	-
+dutch-nc3	dutch	d4 f5	Nc3	d5	Nf6	-	-	Bf4 Nf6 e3 e6 Nf3 Bd6	11	-	-
+vienna-nc6	vienna	e4 e5 Nc3	Nc6	g3	Nge2 h3 a4 Bc4 Nf3 Bb5 a3 d3	Nd5 Rb1 Bd3 Be2 b3 h4	-	Nf6 Bg2 Bc5 d3 d6 Na4	33	-	-
+vienna-bc5-early	vienna	e4 e5 Nc3	Bc5	Nf3	Qh5 Be2 Na4 Nge2	Bc4 h3 f4 a3 a4 Rb1 g3 Qf3 d3 Bd3	-	d6 Na4 Bb6 Nxb6 axb6 d4	10	-	Nge2
+vienna-d6	vienna	e4 e5 Nc3	d6	d4	Nge2 g3	Be2 Nf3 Bc4 a3 a4 h3 b3 Rb1 h4 f3 Bb5 d3 Bd3 f4	-	Nf6 Nf3 Nbd7 Bc4 Be7	9	-	Nge2 g3
+vienna-bc5	vienna	e4 e5 Nc3 Nf6 g3	Bc5	Bg2	d3	Nge2 a3 Nf3 Bh3 Rb1 Nd5	-	d6 Na4 Bb6 Nxb6 axb6 Ne2	7	-	-
+latvian-exf5	latvian	e4 e5 Nf3 f5	exf5	e4	Nf6	Nc6 c5 d6	Qf6	Ng1 Nf6 d3 d5	27	-	-
+latvian-bc4	latvian	e4 e5	Bc4	Nf6	Bc5 Nc6 d6	c6 a6	f5 Qf6	d3 Bc5 Nf3 d6 O-O O-O	11	Nf6=bishops-opening	d6
+latvian-nc3	latvian	e4 e5 Nf3 f5	Nc3	Nf6	fxe4 d6	Nc6 Bb4 Ne7	Qf6	exf5 Nc6 d4 exd4 Nxd4 Bb4	8	-	-
+latvian-d4	latvian	e4 e5	d4	exd4	d6	-	Qf6 f5	Qxd4 Nc6 Qe3 Nf6 Nc3 Bb4	7	-	d6
+latvian-d3	latvian	e4 e5 Nf3 f5	d3	Nc6	d6 Qf6 fxe4	-	-	Be2 Nf6 O-O Be7	6	-	d6 Qf6 fxe4
+kings-gambit-nc6-early	kings-gambit	e4 e5 f4	Nc6	Nf3	Nc3	d3	-	exf4 d4 d5 exd5 Qxd5 Bxf4	25	-	Nc3
+kings-gambit-d6	kings-gambit	e4 e5 f4	d6	d3	d4 Nc3 Ne2 Qe2 Nf3	Be2 Qf3	-	exf4 Bxf4 Nf6 Nf3	13	-	Qe2 Nf3
+kings-gambit-nc6	kings-gambit	e4 e5 f4 exf4 Nf3	Nc6	d4	Nc3	-	e5	d6 Bxf4 Nf6 Nc3	10	-	Nc3
+danish-nc6-early	danish	e4 e5 d4	Nc6	d5	Nf3 c3	dxe5	-	Nce7 Nf3 d6 c4 Nf6 Nc3	15	Nf3=scotch weaker	c3
+danish-d6	danish	e4 e5 d4	d6	Nf3	Nc3 c3 Bc4	Ne2 d5 dxe5 Be3 h3	-	Nf6 Nc3 Nbd7 Bc4	9	Nf3=philidor	c3 Bc4
+danish-nc6	danish	e4 e5 d4 exd4 c3	Nc6	cxd4	-	Nf3	Bc4	Bb4+ Nc3 Nf6 f3 d5 e5	7	-	-
+danish-d5	danish	e4 e5 d4	d5	dxe5	-	Nc3	c3	dxe4 Qxd8+ Kxd8 Nc3	5	-	-
+danish-nf6	danish	e4 e5 d4	Nf6	dxe5	-	Nc3 Bc4	c3	Nxe4 Qe2 Nc5 Nc3	5	-	-
+modern-nf3	modern	e4 g6	Nf3	Bg7	c5 d6	c6 a6 e6 d5 Nc6 a5	-	d4 d6 Nc3 a6 Be2 b5	32	-	-
+modern-bc4	modern	e4 g6	Bc4	Bg7	c5 d6 a6	Nc6 c6 e6 d5 Nf6	-	Nf3 e6 d4 d5 exd5 exd5	11	-	a6
+modern-e5	modern	e4 g6 d4 Bg7	e5	d6	c5 a6	Nh6 Nc6 h5	-	exd6 Qxd6 Nf3 Nc6 c3 Nf6	10	-	-
+blackmar-diemer-e6-early	blackmar-diemer	d4 d5 e4	e6	Nc3	e5 exd5 f3	Nd2 Bb5	-	Nf6 e5 Nfd7 f4 c5 Nf3	10	Nc3=french	f3
+blackmar-diemer-f5	blackmar-diemer	d4 d5 e4 dxe4 Nc3	f5	f3	Bg5 Bf4	Be3 Nh3 a3 Bb5 Be2	-	exf3 Nxf3 Nf6 Bc4 e6 O-O	9	-	-
+blackmar-diemer-bf5	blackmar-diemer	d4 d5 e4 dxe4 Nc3	Bf5	g4	f3	-	-	Bg6 Nge2 e6 Bg2 Nf6 g5	8	-	f3
+blackmar-diemer-nf6	blackmar-diemer	d4 d5 e4	Nf6	e5	-	exd5 f3 Nc3	-	Nfd7 Nf3 c5 c3 Nc6 Bd3	7	-	-
+blackmar-diemer-e6	blackmar-diemer	d4 d5 e4 dxe4 Nc3 Nf6 f3 exf3 Nxf3	e6	Bg5	Bd3 a3	Be3 Bc4 Qd3 Be2 Bb5 Bf4 Qe2 Ne5 g4	h3	Be7 Bd3 O-O Qe2	6	-	-
+center-game-nc6	center-game	e4 e5 d4	Nc6	d5	Nf3	dxe5	-	Nce7 Nf3 d6 c4 Nf6 Nc3	15	Nf3=scotch weaker	-
+center-game-d6-early	center-game	e4 e5 d4	d6	Nf3	Nc3 Bc4	Ne2 c3 d5 dxe5 Be3 h3	-	Nf6 Nc3 Nbd7 Bc4	9	Nf3=philidor	Bc4
+center-game-d6	center-game	e4 e5 d4 exd4 Qxd4 Nc6 Qe3	d6	Nc3	Bd2 Bc4	b3 Ne2 h3 Nf3 Bd3 Bb5 Be2 a3 Nh3 h4 f3 a4	-	Nf6 Bd2 Be7 O-O-O O-O	8	-	Bc4
+center-game-d5	center-game	e4 e5 d4	d5	dxe5	-	Nc3	-	dxe4 Qxd8+ Kxd8 Nc3	5	-	-
+french-nf3	french	e4 e6	Nf3	d5	c5	a6 Be7	-	e5 c5 c3 Nc6 d4 Qb6	36	-	c5
+french-e5	french	e4 e6 d4 d5	e5	c5	Bd7 a6 Ne7	Nh6 c6 h6 Nd7 Be7	Nf6	c3 Nc6 Nf3 Qb6	17	-	-
+french-exd5	french	e4 e6 d4 d5	exd5	exd5	-	-	Nf6	Nf3 Nf6 Bd3 Bd6 O-O O-O	8	-	-
+french-bc4	french	e4 e6	Bc4	d5	Nc6 c5 Nf6	c6 Ne7 a6 h6 d6 Be7 b6 Bb4	-	exd5 exd5 Bb3 Nf6 d4 Bd6	7	-	c5 Nf6
+french-e5-early	french	e4 e6	e5	c5	d6 Nc6 a6 d5	Ne7 b6 h6 c6 g6	-	Nf3 Nc6 c3 d6 exd6 Bxd6	5	-	d5
+caro-kann-nf3	caro-kann	e4 c6	Nf3	d5	-	h6 g6 a6 Qa5 d6 Nf6	-	exd5 cxd5 d4 Nc6 Bd3 Nf6	33	-	-
+caro-kann-e5	caro-kann	e4 c6 d4 d5	e5	Bf5	c5	e6 Qc7 Bd7 a6	-	Nf3 e6 Be2 c5 O-O Nc6	17	-	-
+caro-kann-bc4	caro-kann	e4 c6	Bc4	d5	e6	a6 d6 Qa5	-	exd5 cxd5 Bb3 Nc6 Nf3 Nf6	11	-	e6
+caro-kann-exd5	caro-kann	e4 c6 d4 d5	exd5	cxd5	-	Qa5	-	Bd3 Nc6 c3 Nf6 Nf3 Bg4	8	-	-
+scandinavian-e5	scandinavian	e4 d5	e5	Bf5	c5 d4 a6 Bd7 e6 c6 Nc6	h5 h6 Nh6 Be6	-	d4 e6 Nf3 c5 c3 Nc6	18	Nc6 d4 Bf5=nimzowitsch weaker	c6
+scandinavian-nf3	scandinavian	e4 d5 exd5 Qxd5 Nc3 Qa5	Nf3	Nf6	c6 g6	a6 Nc6 Bf5 Bg4 c5	-	d4 Bf5 Bc4 e6	17	-	-
+scandinavian-nc3	scandinavian	e4 d5	Nc3	d4	e6 c6 Nf6	dxe4	-	Nce2 e5 Nf3 Nc6 d3 Nf6	8	e6 d4 Nf6=french weaker	c6 Nf6
+scandinavian-nf3-early	scandinavian	e4 d5	Nf3	dxe4	-	e6 c6 Nf6	-	Ng5 Bf5 Nc3 Nf6	7	-	-
+scandinavian-bd2	scandinavian	e4 d5 exd5 Qxd5 Nc3 Qa5 d4 Nf6	Bd2	c6	Bg4	Qb6	Bf5	Nf3 Bf5 Bc4 e6	5	-	-
+bird-nc6	bird	f4 d5 Nf3	Nc6	e3	d4 a3	c3 a4 d3 Nc3	-	Bg4 Be2 Nf6 O-O e6 b3	12	-	-
+bird-e6	bird	f4	e6	Nf3	d3 Nc3 b3 e3 g3 e4 a4 d4 c3 c4	a3 Nh3 Na3	-	d5 e3 Nf6 b3 Be7 Bb2	12	-	-
+bird-e5	bird	f4	e5	fxe5	e4	-	Nf3	d6 exd6 Bxd6 Nf3 Nf6 g3	9	e4=kings-gambit weaker	-
+english-nc6	english	c4 e5 Nc3	Nc6	Nf3	g3 d3 a3 e3 Qb3 Qc2	Rb1 Nd5 Qa4 h3 h4 b3 Nh3	-	Nf6 g3 d5 cxd5 Nxd5 Bg2	20	-	-
+english-bc5	english	c4 e5 Nc3	Bc5	e3	Nf3 g3 d3	a3 Qc2 h3 Qb3 Ne4 Qa4	-	Nf6 Nf3 d6 d4 exd4 exd4	14	-	d3
+english-bb4	english	c4 e5 Nc3	Bb4	Nd5	Qc2 d3 Qb3 e3 g3 d4 b3 e4 Nf3	h3 a3 Rb1 Qa4 Na4 Nh3	-	Bc5 e3 Nf6 d4 exd4 exd4	7	-	-
+english-c6	english	c4 e5 Nc3	c6	Nf3	g3	d4	-	d6 d4 Qc7 e4	6	-	g3
+london-nc6	london	d4 d5 Bf4	Nc6	e3	a3 c4 Nf3 h3 Nc3 c3	h4 Qd3 g3 Qd2 Bg3	-	Nf6 Nf3 Bf5 Bd3 Bxd3 Qxd3	19	-	c3
+london-nf6	london	d4	Nf6	Bf4	Nf3 c4 e3 g3 c3 h3 Nd2 Bg5 Nc3	a4 Be3 a3 h4 b3 Bd2 b4 Qd2 d5 Qd3	-	g6 e3 Bg7 Nf3 O-O Be2	10	Bg5=trompowsky	-
+london-e5	london	d4	e5	dxe5	e4	e3 c3	Bf4	Nc6 Nf3 Qe7 Nc3 Nxe5 e4	9	-	-
+london-bf5	london	d4 d5 Bf4	Bf5	e3	Nf3 c4 Nd2 Nc3 a3 h3 c3 h4	g3 a4 f3 Bg3 Qc1 Qd2 Be5 b3 Bd2 Na3	-	e6 c4 Nf6 Nc3 c6 Qb3	8	-	-
+colle-nc6	colle	d4 d5 Nf3	Nc6	e3	c4 a3 Nbd2 c3	Bf4 g3 h3 b3 Bd2 Nc3 a4 Be3 Qd3	-	Nf6 c4 e6 Nc3 Be7 Bd3	19	-	Nbd2 c3
+colle-nf6	colle	d4	Nf6	Nf3	c4 e3 g3 Bf4 c3 h3 Nd2 Bg5 Nc3	a4 Be3 a3 h4 b3 Bd2 b4 Qd2 d5 Qd3	-	g6 e3 Bg7 Bd3 O-O O-O	10	Bg5=trompowsky	-
+colle-e5	colle	d4	e5	dxe5	e4	e3 c3	Nf3	Nc6 Nf3 Qe7 Nc3 Nxe5 e4	9	-	-
+colle-bf5	colle	d4 d5 Nf3	Bf5	e3	c4 c3 Nbd2	Bf4 h3 Bg5 g3 a3 Bd2 Nc3 Nh4 h4 b3 a4 Be3	-	e6 Bd3 Bxd3 Qxd3 Nf6 Qb5+	5	-	c3 Nbd2
+catalan-g6	catalan	d4 Nf6 c4	g6	g3	h4 Nf3 f3 h3 Nc3 Bf4 e3	Qb3 a3 d5 Bg5 Qc2 Bd2 Qd3 Qa4 a4 Nd2 b3 Qd2 b4 Na3 f4	-	Bg7 Bg2 O-O Nc3 d6 Nf3	33	Nc3=kings-indian	-
+catalan-d5	catalan	d4 Nf6 c4	d5	cxd5	Nf3	Nc3 e3 h3 a3 g3	-	Nxd5 Nf3 Bf5 Nbd2	20	-	Nf3
+queens-gambit-dxc4	queens-gambit	d4 d5 c4	dxc4	e3	e4 Nf3	Nc3 Qa4	-	Nf6 Bxc4 e6 Nf3 c5 O-O	38	Nf3=qga	-
+queens-gambit-nf6	queens-gambit	d4 d5 c4	Nf6	cxd5	Nf3 Nc3	e3 h3 a3 g3	-	Nxd5 Nf3 Bf5 Nbd2	17	-	Nf3 Nc3
+queens-gambit-c6	queens-gambit	d4 d5 c4	c6	Nf3	cxd5 Nc3 e3 g3	Qc2 Qb3 h3 Nd2 Bd2 Qd3 Qa4 b3 a4 a3 h4 Bg5 Bf4 Na3	-	Nf6 Nc3 dxc4 a4 Bf5 e3	12	Nf3=slav	-
+reti-dxc4	reti	Nf3 d5 c4	dxc4	e3	e4 Nc3 h3	Qa4 Qc2 a3 Na3 h4 g3	-	Nf6 Bxc4 e6 O-O c5 b3	47	-	-
+reti-nf6	reti	Nf3 d5 c4	Nf6	cxd5	e3	d4	g3	Nxd5 e4 Nf6 Nc3 e6 d4	14	-	e3
+reti-d4	reti	Nf3 d5 c4	d4	g3	b4 e3 d3	a3	-	c5 Bg2 Nc6 d3 e5 O-O	13	-	-
+reti-c6	reti	Nf3 d5 c4	c6	e3	d4 g3 cxd5 b3	a3 Qa4 a4 Qc2 Qb3 Na3 d3 h3	-	Nf6 Nc3 e6 b3 Bd6 Bb2	10	d4=slav	b3
+torre-g6	torre	d4 Nf6 Nf3	g6	Bg5	c4 h3 e3 g3 Bf4 c3	Nbd2 Nc3 b3 h4 a3 Be3 Qd3 a4 b4 Bd2 Qd2 Nfd2 Na3	-	Bg7 Nbd2 O-O e4 d6 c3	33	-	c3
+torre-d5	torre	d4 Nf6 Nf3	d5	Bg5	c4 g3 Bf4 e3 a3 c3 Nbd2 h3 Nc3 b3 Bd2 Be3	a4 Ne5 Qd3 Qd2	-	e6 e3 Be7 Bd3 O-O O-O	29	e3=colle	-
+torre-nc6	torre	d4 Nf6 Nf3	Nc6	Bg5	d5 c4 e3 Nbd2 a3 b3 Bf4 h3 g3 c3	h4 Nc3 Bd2	-	d5 e3 e6 Nbd2 Be7 c3	8	-	-
+trompowsky-g6	trompowsky	d4 Nf6 Bg5	g6	Nd2	c3 Nf3 Nc3 e3 Bxf6 h3 c4 Bh4	a3 a4 g3 h4 f3 Qd3 Na3 Qc1 Bf4 Bd2	e4	Bg7 e4 d6 Ngf3 O-O c3	20	-	-
+trompowsky-d5	trompowsky	d4 Nf6 Bg5	d5	e3	c3 Bxf6 Nd2 Nf3 Nc3	Bh4 g3 Bf4 h4 a3 a4	e4	e6 Nd2 Be7 Bd3 O-O Ngf3	18	-	-
+trompowsky-be7	trompowsky	d4 Nf6 Bg5 e6 e4	Be7	e5	Nd2	Qd3 Bd3 Nc3	Bxf6	Nd5 Bxe7 Qxe7 c4 Nb6 Nf3	12	-	-
+trompowsky-h6	trompowsky	d4 Nf6 Bg5	h6	Bxf6	Bh4	Bf4 Bd2 Bc1	e4	exf6 e3 d5 c4	11	-	-
+trompowsky-ne4	trompowsky	d4 Nf6 Bg5	Ne4	Bf4	h4 Bd2 Be3 Bh4	Bc1 Nf3	-	d5 e3 e6 Bd3 Bd6 Nf3	10	-	-

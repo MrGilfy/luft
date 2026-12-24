@@ -4,7 +4,7 @@
 // line's move: play it to go on. Hints: first the piece, then the move. A run without a wrong
 // move or help moves the line up (1, 3, 7, 21, 60 days); anything else brings it back tomorrow,
 // from the start. Optionally 5 more moves against Stockfish afterwards
-// (Settings → Openings), judged like Retry; they do not change the line's repetition.
+// (Settings → Openings), judged like a game's moves in the review; they do not change the line's repetition.
 
 import { castlingSide, Chess, type Position } from "chessops/chess";
 import { chessgroundDests } from "chessops/compat";
@@ -55,7 +55,7 @@ export interface Extra {
   engine: boolean;
 }
 
-/** A lesson's Try phase (docs/opening-lessons-plan.md): practice, nothing is recorded and
+/** A lesson's Try phase: practice, nothing is recorded and
  *  nothing is played on. A wrong move first gets the lesson's sentence for that move as the hint;
  *  a second one the arrow. */
 export interface Practice {

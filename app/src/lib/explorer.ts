@@ -1,4 +1,4 @@
-// The opening explorer's numbers (docs/opening-explorer-plan.md): the bands in order, a move's
+// The opening explorer's numbers: the bands in order, a move's
 // share and its White / draw / Black split, and short game counts.
 
 import type { ExplorerBand, ExplorerRow } from "./ipc";

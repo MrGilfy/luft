@@ -35,12 +35,12 @@ vi.mock("./ipc", () => ({
 vi.mock("./sound", () => ({ sounds: { play: () => {}, step: () => {} }, soundFor: () => "move" }));
 vi.mock("./settings.svelte", () => ({ settings: { value: {} } }));
 
-/** Black to move: Nxf3+ Qxf3 Bxd4 wins; a6 is wrong. */
+/** Black to move: Nxf3+ Qxf3 Bd4 wins; a6 is wrong. */
 function puzzle(n: number): PuzzleItem {
   return {
     id: 0,
     source: "lichess",
-    fen: "r2q1rk1/ppp3p1/3ppn1p/2b1p3/1P1nP2B/P1NP1N2/2P2PPP/R2Q1RK1 b - - 0 11",
+    fen: "r3qrk1/pp3ppp/2pp4/2b1p3/P2nP3/1PNP1N2/2P2PP1/R2Q1RK1 b - - 0 11",
     solution: ["d4f3", "d1f3", "c5d4"],
     kind: "win",
     themes: [],

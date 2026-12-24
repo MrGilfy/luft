@@ -16,7 +16,7 @@ This file is the overview. The full license texts of every bundled Rust crate (3
 | @tauri-apps/plugin-clipboard-manager | 2.5.0 | MIT OR Apache-2.0 | clipboard ("Copy PGN") |
 | Lucide (`@lucide/svelte`) | 1.83.0 | ISC; icons derived from Feather are MIT | icons |
 | Figtree (`@fontsource/figtree`) | 5.3.0 | SIL Open Font License 1.1 | UI typeface |
-| Fraunces (`@fontsource-variable/fraunces`) | 5.3.0 | SIL Open Font License 1.1 | display typeface |
+| Fraunces (`@fontsource-variable/fraunces`) | 5.3.0 | SIL Open Font License 1.1 | the word "Luft" beside the mark |
 
 Lucide: ISC License, Copyright (c) 2026 Lucide Icons and Contributors. The icons Lucide derived from the Feather project are under the MIT License, Copyright (c) 2013-present Cole Bemis (list in Lucide's `LICENSE`).
 
@@ -67,6 +67,10 @@ From two packs by Kenney (www.kenney.nl), both under CC0 1.0 (public domain dedi
 
 Burl's and Mila's portraits are put together from Open Peeps by Pablo Stanley (https://www.openpeeps.com/), under CC0 1.0 (public domain dedication, https://creativecommons.org/publicdomain/zero/1.0/), through DiceBear's "Open Peeps" style (https://www.dicebear.com/styles/open-peeps, itself CC0 1.0 for the design). Only parts (Burl: the "grayShort" head, the "full2" beard, the "serious" face, the "glasses2" glasses; Mila: the "bun" head and the "smile" face) and colors were chosen (`design/coach/gen-avatars.mjs`); each SVG keeps its source and license in its metadata. DiceBear's code (MIT) ran once to make the file and is not part of the app. No attribution is required; we credit Pablo Stanley anyway.
 
+### Drawn for Luft
+
+The app icon (`design/icon/`) and the small pawn that marks a side (`design/system/fonts/luft-pawn.woff`) are our own drawings, under Luft's license.
+
 ## Not bundled, used at runtime
 
 | Component | License | How |
@@ -90,8 +94,8 @@ Burl's and Mila's portraits are put together from Open Peeps by Pablo Stanley (h
 ## Data and services
 
 - Platform data comes from the chess.com Published-Data API and the Lichess API, used as documented, with the app's User-Agent and one request at a time. chess.com and Lichess are names of their respective owners; this app is not affiliated with either.
-- The expected-points model's coefficients were fitted on the Lichess open database (CC0) with the development tool `tools/ep-fit`; no database content is shipped.
-- Opening names from [`lichess-org/chess-openings`](https://github.com/lichess-org/chess-openings), CC0-1.0, bundled in `crates/core/data/openings/` (commit and details in its README).
+- The expected-points model's coefficients were fitted on the Lichess open database (CC0); no database content is shipped.
+- Opening names from [`lichess-org/chess-openings`](https://github.com/lichess-org/chess-openings), CC0-1.0, bundled in `crates/core/data/openings/` (commit and details in its README). The texts of the Library and the lessons there and in the app are our own, written for Luft; how often opponents leave a lesson's line was counted in the Lichess open database (CC0).
 - Lichess puzzle database (CC0), downloaded on request into the data folder, not shipped.
 - The opening explorer's data: move counts built with `tools/explorer-build` from a month of the Lichess open database (CC0), published as its own release asset (tag `explorer-data`), downloaded on request into the data folder, not shipped.
 - Syzygy endgame tables from the Lichess mirror (free to use), downloaded on request, not shipped.

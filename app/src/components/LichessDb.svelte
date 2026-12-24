@@ -2,7 +2,7 @@
   // Settings → Lichess puzzles: download on request (resumable, paused while Play is
   // open), import progress, what is installed, the update check and removing it.
   import { onMount } from "svelte";
-  import { ago, count, dayDate, megabytes } from "../lib/format";
+  import { ago, count, fileDate, megabytes } from "../lib/format";
   import { fmt, m } from "../lib/i18n";
   import { ipc, type LichessDbStatus } from "../lib/ipc";
 
@@ -19,7 +19,13 @@
   const t = m.lichessDb;
   const busy = $derived(status !== null && ["checking", "downloading", "paused", "importing"].includes(status.phase));
   const working = $derived(status !== null && ["downloading", "paused", "importing"].includes(status.phase));
-  const fileDate = (d: string | null) => (d ? dayDate(Date.parse(d)) : "?");
+  /** The newer file's date and size, as far as the server names them. */
+  const newer = $derived.by(() => {
+    const u = status?.update;
+    if (!u) return "";
+    const facts = [fileDate(u.file_date), u.size ? fmt(t.updateSize, { size: megabytes(u.size) }) : null].filter(Boolean);
+    return facts.length ? fmt(t.updateAvailable, { facts: facts.join(", ") }) : t.updateAvailablePlain;
+  });
   const percent = $derived.by(() => {
     if (!status) return 0;
     if (status.phase === "importing" && status.total) return (status.import_read / status.total) * 100;
@@ -60,13 +66,14 @@
 <div class="ldb" aria-live="polite">
   {#if status?.installed}
     {@const i = status.installed}
+    {@const date = fileDate(i.file_date)}
     <p class="ldb-line parts">
       <span><b class="num">{count(i.puzzles)}</b> {t.installedPuzzles}</span>
-      <span class="dim">{fmt(t.installedFile, { date: fileDate(i.file_date) })}</span>
+      {#if date}<span class="dim">{fmt(t.installedFile, { date })}</span>{/if}
       <span class="dim num">{fmt(t.installedSize, { size: megabytes(i.bytes) })}</span>
     </p>
     {#if status.update}
-      <p class="note update">{fmt(t.updateAvailable, { date: fileDate(status.update.file_date), size: status.update.size ? megabytes(status.update.size) : "?" })}</p>
+      <p class="note update">{newer}</p>
     {:else if status.checked_at && !busy}
       <p class="note">{fmt(t.checked, { when: ago(status.checked_at) })} {t.upToDate}</p>
     {/if}

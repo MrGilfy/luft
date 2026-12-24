@@ -2,7 +2,7 @@
 
 use std::error::Error;
 
-use gtk::prelude::*;
+use gtk::{gio, glib, prelude::*};
 use luft_core::{
     Platform,
     navigation::{self, Decision, NavigationKind},
@@ -42,8 +42,55 @@ pub fn build(
     if super::lean_memory() {
         apply_lean_memory(&webview);
     }
+    watch_reachable(&webview, platform, app.clone());
     attach_policy(&webview, platform, app);
     Ok(view)
+}
+
+/// Tells `play` when a page cannot be reached at all, and when one arrives. WebKit reports both
+/// for the address (like a browser's address bar); the page itself is not touched. Every other
+/// failure (a certificate, a download, a page that broke off halfway) stays WebKit's own.
+fn watch_reachable(view: &WebView, platform: Platform, app: AppHandle) {
+    let failed = app.clone();
+    view.connect_load_failed(move |_, event, uri, error| {
+        if event == LoadEvent::Committed || !is_unreachable(error) {
+            return false;
+        }
+        let uri = uri.to_owned();
+        super::on_main(&failed, move || super::unreachable(platform, uri));
+        true // no error page from WebKit
+    });
+    view.connect_load_changed(move |_, event| {
+        if event == LoadEvent::Committed {
+            super::on_main(&app, move || super::arrived(platform));
+        }
+    });
+}
+
+/// No network, no such address, nobody answers there, or no answer in time.
+fn is_unreachable(error: &glib::Error) -> bool {
+    use gio::IOErrorEnum as Io;
+
+    if error.kind::<gio::ResolverError>().is_some() {
+        return true;
+    }
+    // The connection broke off while it was set up; a bad certificate is another matter.
+    if matches!(error.kind::<gio::TlsError>(), Some(gio::TlsError::NotTls | gio::TlsError::Eof)) {
+        return true;
+    }
+    matches!(
+        error.kind::<Io>(),
+        Some(
+            Io::HostNotFound
+                | Io::HostUnreachable
+                | Io::NetworkUnreachable
+                | Io::ConnectionRefused
+                | Io::BrokenPipe
+                | Io::NotConnected
+                | Io::TimedOut
+                | Io::ProxyFailed
+        )
+    )
 }
 
 /// Applies the navigation policy (luft_core::navigation). Only the navigation type and the
@@ -132,4 +179,35 @@ fn apply_lean_memory(view: &WebView) {
 
 pub fn go_back(view: &wry::WebView) {
     view.webview().go_back();
+}
+
+/// Ends a load that is still under way.
+pub fn stop(view: &wry::WebView) {
+    view.webview().stop_loading();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_page_that_cannot_be_reached_counts() {
+        use gio::{IOErrorEnum as Io, ResolverError, TlsError};
+        use webkit2gtk::{NetworkError, PolicyError};
+
+        let io = |kind| is_unreachable(&glib::Error::new(kind, ""));
+        for kind in [Io::HostUnreachable, Io::NetworkUnreachable, Io::ConnectionRefused, Io::BrokenPipe, Io::TimedOut] {
+            assert!(io(kind), "{kind:?}");
+        }
+        assert!(is_unreachable(&glib::Error::new(ResolverError::TemporaryFailure, "")));
+        assert!(is_unreachable(&glib::Error::new(ResolverError::NotFound, "")));
+        assert!(is_unreachable(&glib::Error::new(TlsError::NotTls, "")));
+        assert!(is_unreachable(&glib::Error::new(TlsError::Eof, "")));
+
+        // A load ended by another one, a download, a certificate: not the network's fault.
+        assert!(!io(Io::Cancelled));
+        assert!(!is_unreachable(&glib::Error::new(NetworkError::Cancelled, "")));
+        assert!(!is_unreachable(&glib::Error::new(PolicyError::FrameLoadInterruptedByPolicyChange, "")));
+        assert!(!is_unreachable(&glib::Error::new(TlsError::BadCertificate, "")));
+    }
 }

@@ -14,7 +14,7 @@ Free code signing provided by [SignPath.io](https://about.signpath.io), certific
 Only files built from this repository: `luft.exe` and the installer that contains it.
 
 - **Planned:** both are built by GitHub Actions from a release tag, and SignPath checks that the
-  files came from that build. How the release is meant to work: [`releasing.md`](releasing.md).
+  files came from that build.
 - **Today:** the Windows release is built by the maintainer from the tagged source, with the
   steps in [`building.md`](building.md), and is not signed. Its SHA-256 checksum is listed in
   `SHA256SUMS` on the release page.

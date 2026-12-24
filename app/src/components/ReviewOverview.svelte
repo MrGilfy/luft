@@ -1,7 +1,7 @@
 <script lang="ts">
   // Summary of an analyzed game (the Overview tab): evaluation graph with the
   // accuracy per phase under it, accuracy of both players at the head of one table of every
-  // move class, and the key moments. A click on the graph, a class row or a key moment starts
+  // move class, the coach's closing line, and the key moments, all of it always open. A click on the graph, a class row or a key moment starts
   // the review there. While the game is being analyzed, the graph fills in.
   import Badge from "./Badge.svelte";
   import Coach from "./Coach.svelte";
@@ -66,8 +66,6 @@
 </script>
 
 {#if result}
-  <!-- Graph, table and closing line scroll if the panel is too short; the key moments line stays
-       below them, right above the foot, so it is always in sight. -->
   <div class="ov-scroll" use:scrollEdge>
   <div class="ov-graph">
     <EvalGraph {evals} {marks} current={-1} height={48} phases={phaseStarts} onjump={(ply) => review.reviewAt(main[Math.max(0, ply - 1)])} />
@@ -106,7 +104,6 @@
           <td>{m.review.accuracy}</td>
           {#each sides as s (s)}<td><span class="acc-big">{pct(players[s]?.accuracy)}<small>%</small></span></td>{/each}
         </tr>
-        <tr class="gap"><td colspan="3"></td></tr>
         {#each rows as c (c)}
           {@const w = counts.white[c] ?? 0}
           {@const b = counts.black[c] ?? 0}
@@ -125,33 +122,24 @@
   {#if closing}
     <div class="ov-closing"><Coach coach={closing.coach}><p class="closing-line">{closing.text}</p></Coach></div>
   {/if}
-  </div>
 
-  {#if keyMoments.length}
-  <!-- Closed by default, so the overview fits without scrolling (review before the release). -->
-  <details class="disclosure ov-moments">
-    <summary>{fmt(m.review.keyMomentsCount, { n: keyMoments.length })}<span class="meta">{m.review.keyMomentsMeta}</span></summary>
-    <div class="disclosure-body" use:scrollEdge>
+  <div class="ov-moments">
+    <h3>{m.review.keyMoments}</h3>
+    {#if !keyMoments.length}<p class="none">{m.review.noKeyMoments}</p>{/if}
     {#each keyMoments as k (k.ply)}
       {@const node = main[k.ply - 1]}
       {@const change = node ? evalChange(node) : null}
       {@const said = summary(review.facts(node), k.color, k.class)}
-      <button class="moment" onclick={() => review.reviewAt(node)}>
+      {@const theirs = !!g?.user_color && k.color !== g.user_color}
+      <button class="moment" class:theirs onclick={() => review.reviewAt(node)}>
         <Badge cls={k.class as MoveClass} />
         <span class="m-san">{node?.san ? plyLabel(k.ply, node.san) : ""}</span>
-        <span class="m-what">{#if g?.user_color && k.color !== g.user_color}<span class="them">{g[k.color].name}</span>{/if}{m.classes[k.class as MoveClass]}{#if said}<span class="m-sum">{said}</span>{/if}</span>
+        <span class="m-what"><span class="m-line">{#if theirs || !g?.user_color}<span class="them" title={g?.[k.color].name}>{g?.[k.color].name}</span>{/if}<span class="m-cls">{m.classes[k.class as MoveClass]}</span></span>{#if said}<span class="m-sum">{said}</span>{/if}</span>
         <span class="m-delta">{change ? `${change.before} → ${change.after}` : ""}</span>
-        <span class="go" aria-hidden="true">›</span>
       </button>
     {/each}
-    </div>
-  </details>
-  {:else}
-  <div class="ov-moments">
-    <div class="section-head"><span class="label">{m.review.keyMoments}</span></div>
-    <p class="none">{m.review.noKeyMoments}</p>
   </div>
-  {/if}
+  </div>
 {:else}
   <div class="ov-pending">
     {#if engine.missing && !running}
@@ -181,17 +169,14 @@
 {/if}
 
 <style>
-  /* The panel body does not scroll here: the part above the key moments does, the key
-     moments line stays in sight above the foot. */
+  /* The panel body does not scroll here: this part does, with a soft edge above the foot. */
   :global(.panel-body:has(> .ov-scroll)) {
     overflow: hidden;
     display: flex;
     flex-direction: column;
   }
-  /* Right after the content while it fits; when the panel is too short this part shrinks and
-     scrolls, and the key moments line ends up right above the foot. */
   .ov-scroll {
-    flex: 0 1 auto;
+    flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
   }
@@ -202,65 +187,51 @@
   .phase-strip {
     display: flex;
     margin-top: 5px;
-    font-size: var(--text-2xs);
-    color: var(--faint);
+    font-size: var(--text-sm);
+    color: var(--muted);
   }
   .phase-strip > span {
     flex: 1 1 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    column-gap: 8px;
     border-left: 1px solid var(--line-strong);
     padding-left: 6px;
-    white-space: nowrap;
-    overflow: hidden;
     min-width: 0;
   }
-  .phase-strip > span.unreached {
-    opacity: 0.55;
-  }
   .ph-name {
-    display: block;
-    text-transform: uppercase;
-    letter-spacing: var(--tracking-caps);
-    font-weight: var(--weight-bold);
+    flex: 0 0 100%;
+    font-weight: var(--weight-medium);
   }
   /* The pawn inline in the number's line, on its baseline. */
   .ph-acc {
-    display: inline-block;
-    margin: 2px 8px 0 0;
+    white-space: nowrap;
+    margin-top: 2px;
     font: var(--weight-bold) var(--text-sm) var(--font-num);
     font-variant-numeric: tabular-nums;
     color: var(--text-2);
   }
+  /* Never reached: the dash says it, readable all the same. */
+  .phase-strip > span.unreached,
+  .unreached .ph-acc {
+    color: var(--faint);
+  }
   .ov-table {
-    padding: 0 var(--space-6) var(--space-2);
+    padding: 0 var(--space-6);
   }
   .ov-closing {
-    padding: 0 var(--space-6) var(--space-4);
+    padding: 0 var(--space-6) var(--space-3);
   }
   .ov-closing :global(.coach) {
     margin-top: var(--space-3);
   }
   .ov-moments {
-    flex: none;
-    padding: var(--space-1) 0;
-    border-top: 1px solid var(--line);
+    padding: var(--space-2) 0 var(--space-3);
   }
-  .ov-moments .section-head {
-    padding: 0 var(--space-6);
-    margin-bottom: var(--space-2);
-  }
-  .ov-moments > summary {
-    padding: 10px var(--space-6);
-    color: var(--text-2);
-  }
-  .ov-moments > summary .meta {
-    margin: 0 0 0 auto;
-    font-weight: var(--weight-regular);
-  }
-  /* Open, the moments take at most about half the panel and scroll on their own. */
-  .ov-moments > .disclosure-body {
-    margin-top: 0;
-    max-height: 42vh;
-    overflow-y: auto;
+  .ov-moments h3 {
+    padding: 0 var(--space-6) var(--space-1);
+    font: var(--weight-bold) var(--text-base) / 1.4 var(--font-ui);
   }
   .none {
     color: var(--muted);
@@ -270,10 +241,12 @@
   .ov-pending {
     padding: var(--space-8) var(--space-6);
     display: grid;
+    /* Never wider than the panel: the graph's own width would hold it open when the window narrows. */
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-3);
   }
   .ov-pending h3 {
-    font: var(--weight-semibold) var(--text-xl) / var(--leading-snug) var(--font-display);
+    font: var(--weight-semibold) var(--text-xl) / var(--leading-snug) var(--font-ui);
   }
   .ov-pending p {
     color: var(--muted);
@@ -290,6 +263,21 @@
     height: 100%;
     background: var(--accent-text);
     transition: width var(--dur-base) var(--ease-out);
+  }
+  /* A small window: the same order, closer together. */
+  @media (max-width: 1199px) {
+    .ov-graph,
+    .ov-table,
+    .ov-closing {
+      padding: var(--space-2) var(--space-4);
+    }
+    .ov-moments {
+      padding-top: 0;
+    }
+    .ov-moments h3,
+    .none {
+      padding-inline: var(--space-4);
+    }
   }
   .pending-graph {
     margin: var(--space-2) 0;

@@ -159,14 +159,14 @@ mod tests {
 
     #[test]
     fn structure_after_the_line_against_the_best_line() {
-        // A game (9. Ng5): the line played against the best line (9. Nbd2).
+        // The line after 14. Ng5 against the line after the quiet 14. h3.
         let played = end(
-            "r1bq1rk1/ppp2ppp/1b1p1n2/nP2p1N1/2B1P3/2PP4/P4PPP/RNBQ1RK1 b - - 2 9",
-            &["a5c4", "d3c4", "h7h6", "g5f3", "f6e4", "a2a4", "a7a6", "c1e3", "b6e3", "f2e3"],
+            "r4rk1/ppp2ppp/1b1p1n2/n3p1N1/2B1P3/P2PB3/1PP2PPP/R4RK1 b - - 0 14",
+            &["a5c4", "d3c4", "h7h6", "g5f3", "f6e4", "a3a4", "b6e3", "f2e3"],
         );
         let best = end(
-            "r1bq1rk1/ppp2ppp/1b1p1n2/nP2p3/2B1P3/2PP1N2/P4PPP/RNBQ1RK1 w - - 1 9",
-            &["b1d2", "d6d5", "e4d5", "f6d5", "d2e4", "a5c4", "d3c4", "d5f6", "d1e2", "f6e4"],
+            "r4rk1/ppp2ppp/1b1p1n2/n3p3/2B1P3/P2PBN2/1PP2PPP/R4RK1 w - - 0 14",
+            &["h2h3", "a5c4", "d3c4", "h7h6"],
         );
         let h = hints(&played, &best, Color::White);
         // The c-pawns are doubled after both lines: not news.

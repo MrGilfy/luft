@@ -1,5 +1,5 @@
 //! Builds the opening explorer's tree from a month of Lichess games and writes it with its
-//! manifest (docs/opening-explorer-plan.md, the steps in docs/releasing.md):
+//! manifest (the steps in tools/explorer-build/README.md):
 //!
 //! ```text
 //! curl -sL https://database.lichess.org/standard/lichess_db_standard_rated_2026-11.pgn.zst \

@@ -48,7 +48,10 @@
     const unlistenFull = ipc.onWindowFullscreen((on) => {
       if (!on) app.fullscreenEnded();
     });
+    // Whether the platforms' pages can be reached; heard outside Play too, a game may load there.
+    const unlistenPages = ipc.onReachable((e) => app.pageReachable(e));
     return () => {
+      unlistenPages.then((f) => f());
       unlistenKeys.then((f) => f());
       unlistenFull.then((f) => f());
     };

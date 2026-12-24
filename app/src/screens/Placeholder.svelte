@@ -39,8 +39,7 @@
     padding: var(--space-8);
   }
   h1 {
-    font: var(--weight-semibold) var(--text-2xl) / var(--leading-tight) var(--font-display);
-    letter-spacing: var(--tracking-display);
+    font: var(--weight-semibold) var(--text-2xl) / var(--leading-tight) var(--font-ui);
   }
   p {
     color: var(--muted);

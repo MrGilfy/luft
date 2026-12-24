@@ -17,7 +17,9 @@
 //! post).
 
 use std::{
+    cell::Cell,
     error::Error,
+    rc::Rc,
     sync::atomic::{AtomicBool, Ordering},
 };
 
@@ -26,6 +28,9 @@ use luft_core::{
     navigation::{self, Decision, NavigationKind},
 };
 use tauri::{AppHandle, Window};
+use webview2_com::{
+    ContentLoadingEventHandler, Microsoft::Web::WebView2::Win32::*, NavigationCompletedEventHandler, take_pwstr,
+};
 use wry::{NewWindowResponse, WebViewBuilder, WebViewBuilderExtWindows, WebViewExtWindows};
 
 /// wry's defaults without `msSmartScreenProtection`: Microsoft Defender SmartScreen stays on
@@ -40,6 +45,7 @@ pub fn build(
     start_url: &str,
     app: AppHandle,
 ) -> Result<wry::WebView, Box<dyn Error>> {
+    let watching = app.clone();
     let first = AtomicBool::new(true);
     let view = builder
         .with_additional_browser_args(BROWSER_ARGS)
@@ -66,6 +72,7 @@ pub fn build(
         })
         .build_as_child(window)?;
     disable_web_messages(&view, platform)?;
+    watch_reachable(&view, platform, watching)?;
     // Rule 2 self-test only: log whether a web message arrives despite the channel being off.
     #[cfg(feature = "rule2-selftest")]
     crate::selftest::watch_web_messages(&view.webview(), platform.id())?;
@@ -93,6 +100,74 @@ fn disable_web_messages(view: &wry::WebView, platform: Platform) -> Result<(), B
         web_messages(view)
     );
     Ok(())
+}
+
+/// Tells `play` when a page cannot be reached at all, and when one arrives. WebView2 reports both
+/// for the navigation (its number, success, the kind of error); the page itself is not touched.
+/// Its own error page stays switched on for every other failure (a certificate, a broken
+/// download); for these it lies hidden under our interface.
+fn watch_reachable(view: &wry::WebView, platform: Platform, app: AppHandle) -> Result<(), Box<dyn Error>> {
+    let webview = view.webview();
+    // The last navigation that brought a real page: if it fails later on, the page stays.
+    let arrived = Rc::new(Cell::new(None::<u64>));
+
+    let (last, handle) = (arrived.clone(), app.clone());
+    let loading = ContentLoadingEventHandler::create(Box::new(move |_, args| {
+        let Some(args) = args else { return Ok(()) };
+        let (mut error_page, mut id) = (Default::default(), 0u64);
+        // SAFETY: COM calls on the event arguments WebView2 passed to this handler.
+        unsafe {
+            args.IsErrorPage(&mut error_page)?;
+            args.NavigationId(&mut id)?;
+        }
+        if !error_page.as_bool() {
+            last.set(Some(id));
+            super::on_main(&handle, move || super::arrived(platform));
+        }
+        Ok(())
+    }));
+    let completed = NavigationCompletedEventHandler::create(Box::new(move |sender, args| {
+        let (Some(sender), Some(args)) = (sender, args) else { return Ok(()) };
+        let (mut success, mut id) = (Default::default(), 0u64);
+        let mut status = COREWEBVIEW2_WEB_ERROR_STATUS_UNKNOWN;
+        // SAFETY: as above.
+        unsafe {
+            args.IsSuccess(&mut success)?;
+            args.NavigationId(&mut id)?;
+            args.WebErrorStatus(&mut status)?;
+        }
+        if success.as_bool() || arrived.get() == Some(id) || !is_unreachable(status) {
+            return Ok(());
+        }
+        // The address of the navigation that failed, as an address bar shows it.
+        let mut source = Default::default();
+        // SAFETY: a COM call on the view that sent the event, on the main thread that owns it.
+        unsafe { sender.Source(&mut source)? };
+        let url = take_pwstr(source);
+        super::on_main(&app, move || super::unreachable(platform, url));
+        Ok(())
+    }));
+    let mut token = 0i64;
+    // SAFETY: COM calls on the WebView2 object wry created, on the main thread that owns it.
+    unsafe {
+        webview.add_ContentLoading(&loading, &mut token)?;
+        webview.add_NavigationCompleted(&completed, &mut token)?;
+    }
+    Ok(())
+}
+
+/// No network, no such address, nobody answers there, or no answer in time.
+fn is_unreachable(status: COREWEBVIEW2_WEB_ERROR_STATUS) -> bool {
+    [
+        COREWEBVIEW2_WEB_ERROR_STATUS_DISCONNECTED,
+        COREWEBVIEW2_WEB_ERROR_STATUS_HOST_NAME_NOT_RESOLVED,
+        COREWEBVIEW2_WEB_ERROR_STATUS_CANNOT_CONNECT,
+        COREWEBVIEW2_WEB_ERROR_STATUS_SERVER_UNREACHABLE,
+        COREWEBVIEW2_WEB_ERROR_STATUS_CONNECTION_ABORTED,
+        COREWEBVIEW2_WEB_ERROR_STATUS_CONNECTION_RESET,
+        COREWEBVIEW2_WEB_ERROR_STATUS_TIMEOUT,
+    ]
+    .contains(&status)
 }
 
 /// The view's current `IsWebMessageEnabled`, for the log: `true`, `false` or the error.

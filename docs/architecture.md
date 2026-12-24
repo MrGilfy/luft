@@ -17,7 +17,7 @@ crates/
 design/system/       design tokens and components (the interface imports them)
 design/icon/         the app icon's sources and export script
 packaging/           Flatpak, Arch package, Windows installer, license notices
-tools/               development tools (model fitting, reports on a local database)
+tools/explorer-build/ builds the opening explorer's data from the Lichess open database
 ```
 
 ## One window, two kinds of web views
@@ -45,7 +45,7 @@ On Linux the views are WebKitGTK, on Windows WebView2. The platform-specific cod
 3. **Review:** `crates/core/src/review` turns the engine lines into move classes, accuracy, key
    moments and game phases ([`review.md`](review.md)). `crates/core/src/explain` derives the
    facts behind each explanation; the interface words them.
-4. **Training:** puzzles are built from the analysed games (and optionally the Lichess puzzle
+4. **Training:** puzzles are built from the analyzed games (and optionally the Lichess puzzle
    database), openings come from the bundled library and the Lichess opening data, endgame drills
    from endgame tables. Insights are computed from the stored games and reviews.
 

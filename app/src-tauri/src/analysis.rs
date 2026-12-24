@@ -2,7 +2,9 @@
 //!
 //! One manager thread. It takes one game at a time: the game open in the review first (it
 //! interrupts a background game), else the background scope's next game (setting "Analyze
-//! automatically": off, the games of the latest sync, at most 20, or everything). It searches it
+//! automatically": off, the games of the latest sync, at most 20, or everything; after an update
+//! with a new rating model also the newest 20 analyzed before, and all of them when the user asks
+//! in Insights). It searches it
 //! with a pool of low-priority engine processes and stores the review. Nothing is queued ahead:
 //! after changed settings old results are only outdated and redone when their game is opened.
 //! The user can pause or stop the background work; an opened game is still analyzed.
@@ -348,10 +350,14 @@ fn run(app: AppHandle) {
             continue;
         };
         // Time left: the half-moves still waiting at the speed of the last games here (before
-        // the first one, that of earlier first analyses with these settings).
+        // the first one, that of earlier analyses with these settings, first ones or repeated
+        // ones like this game's).
         let backlog_plies = store.analysis_backlog_plies(preferred, !stopped).unwrap_or(0) as f64;
         let game_plies = game.moves.len() as f64;
-        let rate = speed.ms_per_ply().or_else(|| store.ms_per_ply().ok().flatten());
+        let rate = speed.ms_per_ply().or_else(|| {
+            let again = store.analyzed_before(game_id).unwrap_or(false);
+            if again { store.ms_per_ply_again() } else { store.ms_per_ply() }.ok().flatten()
+        });
         let remaining = |done: usize, total: usize| {
             let left = backlog_plies - if total > 0 { game_plies * done as f64 / total as f64 } else { 0.0 };
             rate.map(|r| (left.max(0.0) * r / 1000.0).round() as u64)
@@ -468,7 +474,7 @@ fn scan_puzzles(
         } else if analysis.stopped.load(Ordering::SeqCst) {
             "stopped"
         } else if opened_needs_analysis() {
-            "a game to analyse was opened"
+            "a game to analyze was opened"
         } else {
             return false;
         };

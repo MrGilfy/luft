@@ -195,7 +195,6 @@
   }
 
   function tag(x: DrillInfo): string | null {
-    if (x.progress.attempts === 0) return t.newTag;
     if (isDue(x, Date.now())) return t.dueTag;
     return null;
   }
@@ -235,7 +234,7 @@
         </div>
       </div>
     {:else if endgames.topic === "yours"}
-      <p class="meta">{endgames.list.length ? t.noneReady : t.yours.none}</p>
+      <div class="page-empty"><p>{endgames.list.length ? t.noneReady : t.yours.none}</p></div>
     {:else}
       <p class="meta">{t.noneReady}</p>
     {/if}
@@ -255,7 +254,6 @@
       {#if counts.n}
         <!-- The topic, then its counts as number and word, set apart by space. -->
         <p class="pz-count kvs">
-          <span class="topic">{t.topics[endgames.topic]}</span>
           <span class="count"><b class="num">{counts.solved}</b>{fmt(t.solvedOf, { n: counts.n })}</span>
           {#if counts.due}<span class="count"><b class="num">{counts.due}</b>{t.due}</span>{/if}
         </p>
@@ -270,8 +268,12 @@
       {#if d && endgames.packReady}
         <div class="section">
           <div class="eg-name">{#if current?.topic}<span class="over" title={current.topic}>{current.topic}</span>{/if}<span class="t">{current?.name}</span></div>
-          <div class="prompt">{m.puzzles.toMove[user]}</div>
-          <div class="prompt-sub">{goalText}</div>
+          {#if finished}
+            <div class="prompt pz-result {feedback.tone ?? ''}" aria-live="polite">{#if feedback.tone === "ok"}<Check size={26} strokeWidth={2.6} aria-hidden="true" />{:else}<X size={26} strokeWidth={2.6} aria-hidden="true" />{/if}{feedback.text}</div>
+          {:else}
+            <div class="prompt">{m.puzzles.toMove[user]}</div>
+            <div class="prompt-sub">{goalText}</div>
+          {/if}
           {#if start && target}
             <div class="pz-run eg-count" aria-live="off">
               <div class="pz-run-stat">
@@ -281,10 +283,12 @@
             </div>
           {/if}
           {#if hintText && !finished}<p class="pz-hint"><Lightbulb size={16} strokeWidth={2} aria-hidden="true" />{hintText}</p>{/if}
+          {#if !finished}
           <p class="pz-feedback {feedback.tone ?? ''}" aria-live="polite">
             {#if feedback.tone === "ok"}<Check size={18} strokeWidth={2.4} aria-hidden="true" />{:else if feedback.tone === "bad"}<X size={18} strokeWidth={2.4} aria-hidden="true" />{/if}
             {feedback.text}
           </p>
+          {/if}
           {#if endgames.mistake && !finished}
             {@const promo = endgames.mistake.better && endgames.mistake.better.length > 4 ? (endgames.mistake.better[4] as keyof typeof m.board.piecesLower) : null}
             <p class="pz-due">{promo ? fmt(t.tryAgainPromote, { piece: m.board.piecesLower[promo] }) : t.tryAgain}</p>
@@ -316,7 +320,6 @@
 
       {#if endgames.packReady && yours}
         <div class="section" aria-live="polite">
-          {#if !endgames.list.length && endgames.scan?.phase !== "scanning"}<p class="pz-from">{t.yours.none}</p>{/if}
           {#each scanLines as text (text)}<p class="pz-due">{text}</p>{/each}
           {#if endgames.scan && endgames.scan.phase !== "scanning" && (endgames.scan.uncovered.small || endgames.scan.uncovered.large)}
             <button class="link-btn" onclick={() => app.showSettings("endgames")}>{m.puzzles.runs.openSettings}</button>
@@ -361,12 +364,16 @@
       {/if}
     </div>
 
-    {#if endgames.packReady}<footer class="rv-foot pz-foot">
+    {#if endgames.packReady && endgames.list.length}
+    <footer class="rv-foot pz-foot">
+      {#if !finished}
       <button class="btn" title={endgames.hint === 0 ? t.hintPieceTitle : t.hintMoveTitle} disabled={!playing || endgames.hint >= 2} onclick={() => void endgames.hintNext()}>
         <Lightbulb size={20} strokeWidth={2} aria-hidden="true" />{m.puzzles.hint} <span class="kbd">H</span>
       </button>
       <button class="btn" title={t.showSolutionTitle} disabled={!playing} onclick={() => void endgames.showSolution()}>{m.puzzles.showSolution} <span class="kbd">S</span></button>
-      <button class="btn" class:primary={finished} disabled={!endgames.packReady || !endgames.list.length} onclick={() => void endgames.next()}>{finished ? m.puzzles.next : m.puzzles.skip} <span class="kbd">Space</span></button>
-    </footer>{/if}
+      {/if}
+      <button class="btn" class:primary={finished} disabled={!endgames.packReady || !endgames.list.length} onclick={() => void endgames.next()}>{finished ? m.puzzles.nextExercise : m.puzzles.skip} <span class="kbd">Space</span></button>
+    </footer>
+    {/if}
   </aside>
 </section>

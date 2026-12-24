@@ -186,18 +186,17 @@
           {m.games.summaryNone}
         {/if}
       </p>
-      <RatingSpark />
     </div>
-    <div class="head-actions">
-      <button class="btn md ghost" onclick={() => games.pickAndImport()}>
+    {#if games.total !== 0 || linked}<div class="head-actions">
+      <button class="btn md ghost" title={m.sync.dropHint} onclick={() => games.pickAndImport()}>
         <FileUp size={20} strokeWidth={1.9} aria-hidden="true" />{m.games.importPgn} <span class="kbd">Ctrl O</span>
       </button>
       {#if linked}
-        <button class="btn md primary" onclick={() => games.syncNow()} disabled={games.sync.running}>
+        <button class="btn md" class:primary={games.total === 0} onclick={() => games.syncNow()} disabled={games.sync.running}>
           <RefreshCw size={20} strokeWidth={1.9} aria-hidden="true" />{m.games.syncNow}
         </button>
       {/if}
-    </div>
+    </div>{/if}
   </header>
 
   {#if games.selection}
@@ -205,11 +204,11 @@
     {@const gameText = sel.ids.length === 1 ? m.insights.gameCount : fmt(m.insights.gamesCount, { n: sel.ids.length })}
     {@const moveText = sel.moves ? (sel.moves === 1 ? m.insights.moveCount : fmt(m.insights.movesCount, { n: sel.moves })) : null}
     <div class="toolbar">
-      <button class="chip-x sel-chip" title={m.insights.clearSelection} onclick={backToInsights}>
-        <b>{fmt(m.insights.fromInsights, { label: sel.label })}</b>
+      <button class="btn md ghost" title={m.insights.clearSelection} onclick={backToInsights}>← {m.nav.insights}</button>
+      <p class="sel-line">
+        <b>{sel.label}</b>
         <span class="dim">{moveText ? fmt(m.insights.movesInGames, { moves: moveText, games: gameText }) : gameText}</span>
-        <span aria-hidden="true">×</span>
-      </button>
+      </p>
     </div>
   {:else if games.total !== 0 || isFiltered(f)}
     <div class="toolbar" role="search" aria-label={m.games.filtersLabel}>
@@ -232,7 +231,8 @@
         <SlidersHorizontal size={18} strokeWidth={1.9} aria-hidden="true" />{m.games.filters}
         {#if count > 0}<span class="badge-count" aria-label={fmt(m.games.filtersActive, { n: count })}>{count}</span>{/if}
       </button>
-      <span class="say filter-say">{filterSentence(f)}</span>
+      {#if count > 0}<span class="say filter-say">{filterSentence(f)} <button class="link-btn" onclick={resetFilters}>{m.games.reset}</button></span>{/if}
+      <RatingSpark />
       {#if popover}
         <div class="popover" role="dialog" aria-label={m.games.filters} bind:this={pop} style:left="{popLeft}px" style:--pop-max="{popMax}px">
           <div class="crows">
@@ -281,15 +281,21 @@
     </div>
   {:else if games.rows.length === 0 && summary}
     <div class="no-match">
-      <h2>{m.games.noMatchTitle}</h2>
-      <p>{m.games.noMatchBefore} <button class="link-btn" onclick={resetAll}>{m.games.noMatchReset}</button>.</p>
+      {#if query.trim() && count === 0}
+        <h2>{fmt(m.games.noMatchSearch, { q: query.trim() })}</h2>
+        <p><button class="btn md" onclick={resetAll}>{m.games.clearSearch}</button></p>
+      {:else}
+        <h2>{m.games.noMatchTitle}</h2>
+        <p><button class="btn md" onclick={resetAll}>{m.games.reset}</button></p>
+      {/if}
     </div>
   {:else}
     <div class="feed-wrap" bind:this={feedWrap} {onscroll} use:scrollEdge>
       <div class="feed" role="listbox" aria-label={m.games.title}>
         {#each days as day (day.key)}
           <div role="group" aria-labelledby="day-{day.key}">
-            <div class="feed-day" id="day-{day.key}">{day.label}<span class="count">{day.rows.length === 1 ? m.games.dayCountOne : fmt(m.games.dayCount, { n: day.rows.length })}</span></div>
+            <!-- The day is read out for its group; on the screen every row has its date. -->
+            <div class="visually-hidden" id="day-{day.key}">{day.label}, {day.rows.length === 1 ? m.games.dayCountOne : fmt(m.games.dayCount, { n: day.rows.length })}</div>
             {#each day.rows as row (row.id)}
               {@const opp = opponent(row)}
               {@const me = row.user_color ? player(row, row.user_color) : null}
@@ -322,9 +328,9 @@
                   {#if row.time_class}<span class="k">{m.games.timeClasses[row.time_class]}</span>{/if}
                   {#if timeControl(row)}<span class="v num">{timeControl(row)}</span>{/if}
                 </span>
-                <span class="when">
+                <span class="when" title={row.date_precision === "time" ? timeOfDay(row.played_at) : undefined}>
                   <GameMarks kind="source" {row} />
-                  {#if row.date_precision === "time"}<span class="num">{timeOfDay(row.played_at)}</span>{/if}
+                  <span class="date">{day.label}</span>
                 </span>
                 {#if row.rated === false}
                   <span class="change casual" title={m.games.casualTitle}>{m.games.casual}</span>
@@ -367,7 +373,7 @@
     padding: var(--space-8);
   }
   .empty h2 {
-    font: var(--weight-semibold) var(--text-xl) / var(--leading-snug) var(--font-display);
+    font: var(--weight-semibold) var(--text-xl) / var(--leading-snug) var(--font-ui);
   }
   .empty p {
     color: var(--muted);

@@ -14,7 +14,7 @@
   import { acc1, gamesCount } from "./names";
   import Choice from "../Choice.svelte";
 
-  let { report }: { report: InsightsReport } = $props();
+  let { report, outdated }: { report: InsightsReport; outdated: number } = $props();
 
   /** The endgames row leads to the positions from your games. */
   function practiseEndgames() {
@@ -71,7 +71,7 @@
 </script>
 
 {#if a.games.length === 0}
-  <p class="ins-also">{m.insights.noAnalyzed}</p>
+  <p class="ins-also">{outdated > 0 ? m.insights.update.soon : m.insights.noAnalyzed}</p>
 {:else}
   <p class="ins-finding" class:quiet={!report.findings.accuracy}>{accuracySentence(report)}</p>
   <div class="ins-sub-head">

@@ -10,7 +10,7 @@
 pub mod pool;
 pub mod puzzles;
 
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 
 use luft_core::{
     game::{Side, TimeClass},
@@ -187,13 +187,15 @@ pub fn analyse(
     let model = FittedModel::for_speed(game.time_class).with_steepness(settings.steepness);
     let mut review = review_game(game, &lines, &model, settings)?;
 
-    // Verification: candidates of special classes are searched again, deeper.
-    let candidates: Vec<usize> = review
+    // Verification: candidates of special classes are searched again, deeper; so is the position
+    // after a move whose two searches contradict each other, since that search decides.
+    let special = review
         .moves
         .iter()
         .filter(|m| m.is_only_move || matches!(m.class, MoveClass::Great | MoveClass::Brilliant | MoveClass::Miss))
-        .map(|m| m.ply as usize - 1)
-        .collect();
+        .map(|m| m.ply as usize - 1);
+    let contradicted = review.moves.iter().filter(|m| m.contradicted).map(|m| m.ply as usize).filter(|&i| !plies[i].terminal);
+    let candidates: BTreeSet<usize> = special.chain(contradicted).collect();
     if settings.verify_factor > 0 && !candidates.is_empty() {
         let jobs = candidates
             .iter()
@@ -337,6 +339,6 @@ mod tests {
         let rx = pool.submit(vec![job(2), job(3)]);
         pool.cancel();
         pool.pause(false);
-        assert!(rx.recv_timeout(std::time::Duration::from_millis(600)).is_err(), "cancelled jobs never report");
+        assert!(rx.recv_timeout(std::time::Duration::from_millis(600)).is_err(), "canceled jobs never report");
     }
 }

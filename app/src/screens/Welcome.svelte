@@ -1,7 +1,7 @@
 <script lang="ts">
   // First start: a short setup in three steps, each fitting 1000 × 660 without scrolling:
   // 1 the coach, 2 the accounts, 3 the engine (on Windows with the update question). Everything is
-  // optional: "Skip setup" starts at once with what is set. No tour. Draft: design/welcome-steps/.
+  // optional: "Skip setup" starts at once with what is set. No tour.
   //
   // Keys: Enter = Next (Start on the last step), Esc = Back, arrows choose the coach in step 1;
   // never while typing in a field, so Enter there still links the account.
@@ -179,14 +179,11 @@
   .count {
     font-size: var(--text-xs);
     font-weight: var(--weight-bold);
-    letter-spacing: var(--tracking-caps);
-    text-transform: uppercase;
     color: var(--faint);
   }
   h1 {
     margin-top: var(--space-2);
-    font: var(--weight-semibold) var(--text-2xl) / var(--leading-tight) var(--font-display);
-    letter-spacing: var(--tracking-display);
+    font: var(--weight-semibold) var(--text-2xl) / var(--leading-tight) var(--font-ui);
     outline: none;
   }
   .intro {
@@ -215,8 +212,6 @@
     display: block;
     font-size: var(--text-xs);
     font-weight: var(--weight-bold);
-    letter-spacing: var(--tracking-caps);
-    text-transform: uppercase;
     color: var(--accent-text);
   }
   .sample-text {

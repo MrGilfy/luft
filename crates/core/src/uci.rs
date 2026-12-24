@@ -204,19 +204,42 @@ impl Engine {
     /// move. `on_info` sees every info line (for progress).
     pub fn search(&mut self, limit: Limit, on_info: impl FnMut(&Info)) -> Result<SearchResult, EngineError> {
         self.go(limit)?;
-        self.finish_search(on_info)
+        self.finish_search(on_info, || true)
+    }
+
+    /// Like [`Engine::search`], but stopped as soon as `go_on` says no (asked about every 100
+    /// ms); `None` then, and the engine is ready for the next search.
+    pub fn search_while(&mut self, limit: Limit, go_on: impl Fn() -> bool) -> Result<Option<SearchResult>, EngineError> {
+        if !go_on() {
+            return Ok(None);
+        }
+        self.go(limit)?;
+        let result = self.finish_search(|_| {}, &go_on)?;
+        Ok(go_on().then_some(result))
     }
 
     /// Like [`Engine::search`] with `nodes`, but only among `moves` (UCI `searchmoves`).
     pub fn search_among(&mut self, nodes: u64, moves: &[String], on_info: impl FnMut(&Info)) -> Result<SearchResult, EngineError> {
         self.send(&format!("go nodes {nodes} searchmoves {}", moves.join(" ")))?;
-        self.finish_search(on_info)
+        self.finish_search(on_info, || true)
     }
 
-    fn finish_search(&mut self, mut on_info: impl FnMut(&Info)) -> Result<SearchResult, EngineError> {
+    fn finish_search(&mut self, mut on_info: impl FnMut(&Info), go_on: impl Fn() -> bool) -> Result<SearchResult, EngineError> {
         let mut lines: Vec<Info> = Vec::new();
+        let mut stopped = false;
+        let mut heard = Instant::now();
         loop {
-            let Some(line) = self.next_line(Duration::from_secs(600))? else { return Err(EngineError::Timeout) };
+            if !stopped && !go_on() {
+                self.send("stop")?;
+                stopped = true;
+            }
+            let Some(line) = self.next_line(Duration::from_millis(100))? else {
+                if heard.elapsed() > Duration::from_secs(600) {
+                    return Err(EngineError::Timeout);
+                }
+                continue;
+            };
+            heard = Instant::now();
             if let Some(best) = line.strip_prefix("bestmove") {
                 let best = best.split_whitespace().next().unwrap_or("(none)").to_owned();
                 lines.sort_by_key(|i| i.multipv);

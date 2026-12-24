@@ -5,7 +5,7 @@
 //! - **The library** is `data/openings/library.json`: 48 openings, each with the moves that make
 //!   it (its card's position), a main line, our own short text and the data names whose lines are
 //!   its variations. Every move of a main line and every move a text names is checked with
-//!   Stockfish (`tools/library-check/`).
+//!   Stockfish.
 //! - The data's other families are found through the search, with name and moves only.
 //!
 //! An opening's side is the side that chooses it: the Italian is White's, the Sicilian Black's.
@@ -17,7 +17,7 @@
 //! until it is decided in `library.json` (`sides`), and shows the opening's side for now.
 //!
 //! **Your answer:** a line learned as the side to move at its end gets that side's answer, from
-//! `data/openings/answers.tsv` (checked with Stockfish, `tools/library-check/answers.mjs`), so a
+//! `data/openings/answers.tsv` (checked with Stockfish), so a
 //! learned line always ends with your move.
 
 use std::{
@@ -308,9 +308,13 @@ fn side_of(name: &str, plies: usize) -> Side {
     }
 }
 
-/// Lower case without accents, for the search (Grünfeld = Grunfeld).
-fn fold(s: &str) -> String {
-    s.chars()
+/// Lower case without accents and apostrophes, for the search (Grünfeld = Grunfeld, King's =
+/// Kings); a hyphen becomes `hyphen`.
+fn fold(s: &str, hyphen: &str) -> String {
+    let plain: String = s
+        .chars()
+        .filter(|c| !matches!(c, '\'' | '’' | '‘' | '`' | '´' | 'ʼ' | '\u{300}'..='\u{36f}'))
+        .flat_map(char::to_lowercase)
         .map(|c| match c {
             'á' | 'ä' | 'à' | 'â' => 'a',
             'é' | 'è' | 'ê' | 'ë' => 'e',
@@ -318,10 +322,30 @@ fn fold(s: &str) -> String {
             'ü' | 'ú' | 'ù' | 'û' => 'u',
             'í' | 'ï' => 'i',
             'ć' | 'č' | 'ç' => 'c',
-            c => c.to_ascii_lowercase(),
+            '‐' | '‑' | '–' => '-',
+            c => c,
         })
-        .collect::<String>()
-        .to_lowercase()
+        .collect();
+    plain.replace('-', hyphen).split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// What the search looks for: a hyphen in a name may be typed as one, as a space or not at all
+/// (Caro-Kann, caro kann, carokann).
+struct Wanted {
+    spaced: String,
+    joined: String,
+}
+
+impl Wanted {
+    /// `None` when nothing is left to look for.
+    fn new(query: &str) -> Option<Self> {
+        let w = Self { spaced: fold(query, " "), joined: fold(query, "") };
+        (!w.joined.is_empty()).then_some(w)
+    }
+
+    fn is_in(&self, name: &str) -> bool {
+        fold(name, " ").contains(&self.spaced) || fold(name, "").contains(&self.joined)
+    }
 }
 
 fn data() -> &'static Data {
@@ -550,6 +574,11 @@ pub fn lesson_line(id: &str) -> Option<Vec<String>> {
     Some(uci)
 }
 
+/// The first moves (SAN) that make an opening what it is.
+pub fn opening_root(id: &str) -> Option<&'static [String]> {
+    data().entries.iter().find(|e| e.id == id).map(|e| e.root.san.as_slice())
+}
+
 /// An opening's name and main line (UCI) by its id, without its variations: for the Train list.
 pub fn name_and_main(id: &str) -> Option<(String, Vec<String>)> {
     data().entries.iter().find(|e| e.id == id).map(|e| (e.name.clone(), e.main.uci.clone()))
@@ -620,21 +649,21 @@ pub fn side_conflicts() -> Vec<SideConflict> {
         .collect()
 }
 
-/// Openings and variations whose name contains the query (case and accents ignored). Your
+/// Openings and variations whose name contains the query (case, accents, apostrophes and hyphens
+/// ignored). Your
 /// side's first, then the library's before the data's.
 pub fn search(query: &str, side: Side) -> SearchResult {
-    let q = fold(query.trim());
-    if q.is_empty() {
+    let Some(q) = Wanted::new(query) else {
         return SearchResult::default();
-    }
+    };
     let d = data();
     let rank = |e: &Entry| (e.side != side, !e.in_library);
-    let mut openings: Vec<&Entry> = d.entries.iter().filter(|e| fold(&e.name).contains(&q)).collect();
+    let mut openings: Vec<&Entry> = d.entries.iter().filter(|e| q.is_in(&e.name)).collect();
     openings.sort_by(|a, b| rank(a).cmp(&rank(b)).then(a.name.cmp(&b.name)));
     let mut vars: Vec<(&Entry, Line)> = d
         .entries
         .iter()
-        .flat_map(|e| e.lines(d).into_iter().filter(|l| l.name != e.name && fold(&e.short(&l.name)).contains(&q)).map(move |l| (e, l)))
+        .flat_map(|e| e.lines(d).into_iter().filter(|l| l.name != e.name && q.is_in(&e.short(&l.name))).map(move |l| (e, l)))
         .collect();
     let rank_line = |e: &Entry, l: &Line| (l.side != side, !e.in_library);
     vars.sort_by(|a, b| rank_line(a.0, &a.1).cmp(&rank_line(b.0, &b.1)).then(a.1.san.len().cmp(&b.1.san.len())).then(a.1.name.cmp(&b.1.name)));
@@ -740,6 +769,28 @@ mod tests {
         assert_eq!(v.card.id, "italian");
         assert_eq!(v.card.last.as_deref(), Some("g5f7"), "6.Nxf7");
         assert_eq!(search("  ", Side::White), SearchResult::default());
+    }
+
+    #[test]
+    fn search_finds_names_typed_without_apostrophes_hyphens_and_accents() {
+        for (typed, id) in [
+            ("kings indian", "kings-indian"),
+            ("King’s Indian", "kings-indian"),
+            ("queens gambit", "queens-gambit"),
+            ("caro kann", "caro-kann"),
+            ("carokann", "caro-kann"),
+            ("Caro-Kann", "caro-kann"),
+            ("caro\u{2013}kann", "caro-kann"),
+            ("nimzo indian", "nimzo-indian"),
+            ("grunfeld", "grunfeld"),
+            ("Gru\u{308}nfeld", "grunfeld"),
+        ] {
+            let found: Vec<String> = search(typed, Side::Black).openings.into_iter().map(|c| c.id).collect();
+            assert!(found.iter().any(|x| x == id), "{typed}: {found:?}");
+        }
+        // Nothing but signs is no search.
+        assert_eq!(search("-", Side::White), SearchResult::default());
+        assert_eq!(search("'", Side::White), SearchResult::default());
     }
 
     /// A variation of a library opening by its data name.

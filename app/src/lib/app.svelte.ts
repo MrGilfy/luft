@@ -1,6 +1,6 @@
 // App-wide UI state: current screen, chosen platform, open overlays.
 
-import { inApp, ipc, type Platform, type StartScreen } from "./ipc";
+import { inApp, ipc, type Platform, type ReachableEvent, type StartScreen } from "./ipc";
 
 export type Screen = "play" | "review" | "puzzles" | "openings" | "insights" | "settings";
 
@@ -60,6 +60,9 @@ function readSection(): SettingsSection {
   return SETTINGS_SECTIONS.includes(wanted as SettingsSection) ? (wanted as SettingsSection) : "accounts";
 }
 
+/** The shortest time "Trying …" is shown. */
+const TRYING_MS = 600;
+
 class AppStore {
   screen = $state<Screen>("play");
   platform = $state<Platform>("chesscom");
@@ -115,6 +118,38 @@ class AppStore {
   playOn(platform: Platform) {
     this.platform = platform;
     this.screen = "play";
+  }
+
+  /** Play: how each platform's page stands. `unreachable` shows our own page in its place (no
+   *  network, or the site does not answer); `trying` while it is loaded again. */
+  pages = $state<Record<Platform, "shown" | "unreachable" | "trying">>({ chesscom: "shown", lichess: "shown" });
+  private triedAt = 0;
+  private tried?: () => Promise<unknown>;
+
+  /** The backend: the page arrived, or could not be reached (again). */
+  pageReachable({ platform, reachable }: ReachableEvent) {
+    if (reachable) this.pages[platform] = "shown";
+    else if (this.pages[platform] !== "trying") this.pages[platform] = "unreachable";
+    else {
+      // Without a network the answer comes at once: "Trying …" stays long enough to be seen.
+      const left = Math.max(0, TRYING_MS - (Date.now() - this.triedAt));
+      setTimeout(() => {
+        if (this.pages[platform] === "trying") this.pages[platform] = "unreachable";
+      }, left);
+    }
+  }
+
+  /** Loads the page again (`load`: the reload or the start page); the same one only once at a time,
+   *  since a site that does not answer can take the system a while. */
+  tryAgain(load: () => Promise<unknown>) {
+    const at = this.pages[this.platform];
+    if (at === "trying" && load === this.tried) return;
+    if (at !== "shown") {
+      this.pages[this.platform] = "trying";
+      this.triedAt = Date.now();
+      this.tried = load;
+    }
+    void load();
   }
 
   /** Play only: the sidebar left out, so the page gets the window's width (Ctrl+Shift+F). Not

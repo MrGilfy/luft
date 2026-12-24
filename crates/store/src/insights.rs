@@ -10,7 +10,30 @@ use luft_core::{
 use rusqlite::{OptionalExtension, params_from_iter};
 use serde::Serialize;
 
-use crate::{GameFilter, Result, Store, analysis::IS_CURRENT, query::where_clause};
+use crate::{
+    GameFilter, Result, Store,
+    analysis::{IN_SCOPE, IS_CURRENT, OUTDATED},
+    query::where_clause,
+};
+
+/// SQL: game `g` has neither a current result (or one in the making) nor an earlier one that
+/// "Update all" would renew: what "Analyze the rest" takes.
+fn rest() -> String {
+    format!(
+        "(NOT {OUTDATED} AND NOT EXISTS (SELECT 1 FROM analyses a WHERE a.game_id = g.id AND a.engine_config_id = k.engine_config_id
+            AND a.model_version = k.model_version AND a.thresholds_hash = k.thresholds_hash AND a.status IN ('done', 'running')))"
+    )
+}
+
+/// Games whose only rating is an earlier one (another model or other settings).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize)]
+pub struct OutdatedGames {
+    pub games: u32,
+    /// Those the background analysis will take without being asked again.
+    pub waiting: u32,
+    /// Milliseconds to rate them all again, estimated from the speed so far.
+    pub ms: Option<f64>,
+}
 
 /// What the user's games offer to filter by (independent of the filters in effect).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
@@ -158,31 +181,66 @@ impl Store {
         Ok(options)
     }
 
-    /// "Analyze the rest": the games of a filter without a current result go to the background
-    /// analysis, whatever its setting. Returns how many were added.
+    /// "Analyze the rest": the games of a filter never analyzed so far go to the background
+    /// analysis, whatever its setting. Returns how many were added. Those with an earlier rating
+    /// are [`Self::request_update`]'s.
     pub fn request_analysis(&mut self, filter: &GameFilter) -> Result<u32> {
         let (clause, values) = where_clause(filter);
         let sql = format!(
             "UPDATE games SET auto_analyze = 2
              WHERE auto_analyze != 2 AND user_color IS NOT NULL AND user_outcome IS NOT NULL AND {clause}
-               AND NOT EXISTS (SELECT 1 FROM analyses a, analysis_key k WHERE k.id = 1 AND a.game_id = games.id
-                   AND a.engine_config_id = k.engine_config_id AND a.model_version = k.model_version
-                   AND a.thresholds_hash = k.thresholds_hash AND a.status IN ('done', 'running'))"
+               AND id IN (SELECT g.id FROM games g, analysis_key k WHERE k.id = 1 AND {})",
+            rest()
         );
         Ok(self.conn.execute(&sql, params_from_iter(values))? as u32)
     }
 
-    /// Half-moves of the filter's games without a current result, for the time "Analyze the
-    /// rest" will take.
-    pub fn unanalyzed_plies(&self, filter: &GameFilter) -> Result<u64> {
+    /// Half-moves of the filter's games never analyzed so far, for the time "Analyze the rest"
+    /// will take, and whether the background analysis takes them all without being asked (again).
+    pub fn unanalyzed(&self, filter: &GameFilter) -> Result<(u64, bool)> {
         let (clause, values) = where_clause(filter);
         let sql = format!(
-            "SELECT COALESCE(SUM(ply_count), 0) FROM games
-             WHERE user_color IS NOT NULL AND user_outcome IS NOT NULL AND {clause}
-               AND NOT EXISTS (SELECT 1 FROM analyses a, analysis_key k WHERE k.id = 1 AND a.game_id = games.id
-                   AND a.engine_config_id = k.engine_config_id AND a.model_version = k.model_version
-                   AND a.thresholds_hash = k.thresholds_hash AND a.status IN ('done', 'running'))"
+            "SELECT COALESCE(SUM(g.ply_count), 0), COALESCE(MIN({IN_SCOPE}), 1) FROM games g, analysis_key k
+             WHERE k.id = 1 AND {} AND g.id IN (
+                 SELECT id FROM games WHERE user_color IS NOT NULL AND user_outcome IS NOT NULL AND {clause})",
+            rest()
         );
-        Ok(self.conn.query_row(&sql, params_from_iter(values), |r| r.get::<_, i64>(0))?.max(0) as u64)
+        Ok(self.conn.query_row(&sql, params_from_iter(values), |r| Ok((r.get::<_, i64>(0)?.max(0) as u64, r.get(1)?)))?)
+    }
+
+    /// "Update all": the games of a filter that only have an earlier rating are rated again in the
+    /// background, whatever its setting, after new games. Returns how many were added.
+    pub fn request_update(&mut self, filter: &GameFilter) -> Result<u32> {
+        let (clause, values) = where_clause(filter);
+        let sql = format!(
+            "UPDATE games SET auto_analyze = 4
+             WHERE auto_analyze NOT IN (2, 4) AND user_color IS NOT NULL AND user_outcome IS NOT NULL AND {clause}
+               AND id IN (SELECT g.id FROM games g, analysis_key k WHERE k.id = 1 AND {OUTDATED})"
+        );
+        Ok(self.conn.execute(&sql, params_from_iter(values))? as u32)
+    }
+
+    /// The filter's games that only have an earlier rating, and how long rating them again takes.
+    pub fn outdated_games(&self, filter: &GameFilter) -> Result<OutdatedGames> {
+        let (clause, values) = where_clause(filter);
+        let sql = format!(
+            "SELECT COUNT(*), COALESCE(SUM(waits), 0), COALESCE(SUM(CASE WHEN again THEN plies ELSE 0 END), 0),
+                 COALESCE(SUM(CASE WHEN again THEN 0 ELSE plies END), 0)
+             FROM (SELECT g.ply_count AS plies, {IN_SCOPE} AS waits,
+                       EXISTS (SELECT 1 FROM analyses b WHERE b.game_id = g.id AND b.engine_config_id = k.engine_config_id
+                           AND b.status = 'done') AS again
+                   FROM games g, analysis_key k
+                   WHERE k.id = 1 AND {OUTDATED} AND g.id IN (
+                       SELECT id FROM games WHERE user_color IS NOT NULL AND user_outcome IS NOT NULL AND {clause}))"
+        );
+        let (games, waiting, again, first): (u32, u32, i64, i64) =
+            self.conn.query_row(&sql, params_from_iter(values), |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?;
+        // A changed depth searches everything anew; without a measured speed there is no estimate.
+        let time = |plies: i64, rate: Option<f64>| if plies == 0 { Some(0.0) } else { rate.map(|r| plies as f64 * r) };
+        let ms = match (time(again, self.ms_per_ply_again()?), time(first, self.ms_per_ply()?)) {
+            (Some(a), Some(b)) if games > 0 => Some(a + b),
+            _ => None,
+        };
+        Ok(OutdatedGames { games, waiting, ms })
     }
 }

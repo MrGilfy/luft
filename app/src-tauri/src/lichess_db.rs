@@ -185,7 +185,7 @@ pub fn lichess_db_check(app: AppHandle, force: bool) {
         let state = app.state::<AppState>();
         state.lichess_db.update(&app, |s| s.phase = Phase::Checking);
         let result = Downloader::new().head(DATABASE_URL).and_then(|remote| {
-            let c = Catalogue::open(&path).map_err(|e| e.to_string())?.ok_or("the catalogue was removed")?;
+            let c = Catalogue::open(&path).map_err(|e| e.to_string())?.ok_or("the catalog was removed")?;
             c.record_check(now_ms(), &source(&remote)).map_err(|e| e.to_string())
         });
         state.lichess_db.update(&app, |s| {

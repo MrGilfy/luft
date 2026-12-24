@@ -1,4 +1,4 @@
-// The period of a filter, the same in Review and Insights (owner, 2026-12-18): the last 30 days,
+// The period of a filter, the same in Review and Insights: the last 30 days,
 // 3 months, 12 months, all, or a custom range of two local dates.
 
 export type Period = "30" | "90" | "365" | "all" | "custom";

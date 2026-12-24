@@ -6,6 +6,7 @@
 
 import { Chess } from "chessops/chess";
 import { makeFen } from "chessops/fen";
+import { makeSan } from "chessops/san";
 import { parseUci } from "chessops/util";
 import { inApp, ipc, type LearnedLine, type LibrarySearch, type Opening, type OpeningCard, type OpeningLine, type Side } from "./ipc";
 import { loadJson, save } from "./puzzles.svelte";
@@ -44,6 +45,23 @@ export function positionAt(uci: string[], ply: number): { fen: string; last?: [s
     last = [u.slice(0, 2), u.slice(2, 4)];
   }
   return { fen: makeFen(pos.toSetup()), last, turn: pos.turn };
+}
+
+/** The moves of a line from the start position, in SAN. */
+export function sansOf(uci: string[]): string[] {
+  const pos = Chess.default();
+  return uci.map((u) => {
+    const move = parseUci(u);
+    if (!move) return u;
+    const san = makeSan(pos, move);
+    pos.play(move);
+    return san;
+  });
+}
+
+/** A move said by itself, always with its number: "3…Nf6", "4.d3" (`ply`: moves before it). */
+export function numbered(ply: number, san: string): string {
+  return `${Math.floor(ply / 2) + 1}${ply % 2 === 0 ? "." : "…"}${san}`;
 }
 
 /** The side to move after `plies` moves from the start. */
@@ -252,7 +270,7 @@ class OpeningsStore {
       const matches = (l: OpeningLine) => !!uci && (sameMoves(l.uci, uci) || (!!l.answer && sameMoves([...l.uci, l.answer.uci], uci)));
       const found = uci && !matches(o.main) ? lines.find(matches) : null;
       this.variation = found ?? null;
-      this.varsOpen = !!found;
+      this.varsOpen = true; // the panel has the room
       this.learnSide = side ?? this.line()!.side;
       this.ply = this.moves().uci.length;
     } catch (e) {

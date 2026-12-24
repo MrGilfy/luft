@@ -1,6 +1,6 @@
 [package]
 name = "explorer-build"
-description = "Builds the opening explorer's tree from a month of Lichess games (docs/opening-explorer-plan.md)."
+description = "Builds the opening explorer's tree from a month of Lichess games."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

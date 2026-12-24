@@ -1,8 +1,7 @@
 //! Accuracy in the way Lichess documents it (ideas only, own code): per move from the loss in
 //! win%, per player a blend of a volatility-weighted mean and the harmonic mean. Lichess takes
-//! both halves; we give the weighted mean [`WEIGHTED_SHARE`], tuned against the comparison set
-//! (docs/review.md): the harmonic mean lets one or two blunders pull a low-rated
-//! game far below what chess.com and Chessigma show.
+//! both halves; we give the weighted mean [`WEIGHTED_SHARE`] (docs/review.md): with
+//! more of the harmonic mean, one or two blunders would pull a low-rated game down too far.
 
 use crate::uci::Score;
 

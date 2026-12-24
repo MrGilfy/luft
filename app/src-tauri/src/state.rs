@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex};
 use luft_core::{AppPaths, Settings, adapter::Http};
 use luft_store::Store;
 
-use crate::{analysis::Analysis, endgames::Endgames, explorer::Explorer, insights::MistakeCache, lichess_db::LichessDb, live::Live, sync::Sync};
+use crate::{analysis::Analysis, endgames::Endgames, explorer::Explorer, insights::MistakeCache, lichess_db::LichessDb, live::Live, play_on::PlayOn, sync::Sync};
 
 /// Shared app state, managed by Tauri.
 pub struct AppState {
@@ -17,6 +17,8 @@ pub struct AppState {
     pub sync: Sync,
     /// Live engine of the analysis board.
     pub live: Live,
+    /// Playing on from a mistake in the review.
+    pub play_on: PlayOn,
     /// Background analysis of games.
     pub analysis: Analysis,
     /// Download and import of the Lichess puzzle database.

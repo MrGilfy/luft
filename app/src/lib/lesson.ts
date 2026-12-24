@@ -1,6 +1,6 @@
 // Opening lessons: one sentence on why a move of a main line is played, from the facts the core
-// finds (`luft_core::explain::idea`), in the chosen voice: the standard tone, Burl or Mila
-// (docs/opening-lessons-plan.md). A move without a specific fact gets no sentence.
+// finds (`luft_core::explain::idea`), in the chosen voice: the standard tone, Burl or Mila.
+// A move without a specific fact gets no sentence.
 
 import type { PieceAt } from "./ipc";
 import { fmt, m } from "./i18n";
@@ -54,9 +54,12 @@ export interface MoveIdea {
   arrow: [string, string] | null;
   doubts: Doubt[];
   uci: string;
-  /** A reader found the sentence half right: only the move is shown. */
-  silent: boolean;
+  /** The sentence is written by hand (`lessons.fixed`): its key. */
+  fixed: FixedId | null;
 }
+
+/** The keys of the sentences written by hand. */
+export type FixedId = keyof typeof m.lessons.fixed;
 
 export type LessonVoice = "standard" | "burl" | "mila";
 
@@ -163,6 +166,7 @@ function templates(voice: LessonVoice, mine: boolean): VoiceTemplates {
 
 /** The sentence for a move (null when there is none): `mine` for the side the lesson teaches. */
 export function lessonText(idea: MoveIdea, voice: LessonVoice, mine: boolean): string | null {
+  if (idea.fixed) return m.lessons.fixed[idea.fixed][voice];
   const t = templates(voice, mine);
   const main = idea.main;
   const piece = idea.develops ? pieceName(idea.develops) : null;
@@ -177,7 +181,7 @@ export function lessonText(idea: MoveIdea, voice: LessonVoice, mine: boolean): s
   }
   const template = t.alone[key(main)];
   const alone = fmt(template, values(main, idea.color));
-  // A second fact is never dropped where it can be said (owner, 2026-12-17): it joins the first
+  // A second fact is never dropped where it can be said: it joins the first
   // sentence of the line, after "and" where the move or the piece is the subject ("Steps out of
   // the attack to g3 and attacks the bishop on f5."), after ", and it" where a person is ("You
   // take the knight on c6, and it attacks the queen on d8."). A remark after the first sentence
@@ -188,7 +192,7 @@ export function lessonText(idea: MoveIdea, voice: LessonVoice, mine: boolean): s
   const how = joinable(first, voice);
   if (!how) return alone;
   const said = fmt(first, values(main, idea.color)).slice(0, -1);
-  // The rest of the line stays (Burl's remark after his sentence, owner 2026-12-18).
+  // The rest of the line stays (Burl's remark after his sentence).
   const rest = fmt(template.slice(first.length), values(main, idea.color));
   return (how === "and" ? `${said} and ${second}.` : `${said}, and it ${second}.`) + rest;
 }
@@ -210,7 +214,7 @@ function joinable(template: string, voice: LessonVoice): "and" | "it" | null {
 
 /** Where Mila's terms are in her sentence. */
 const TERMS: Record<TermId, RegExp> = {
-  centre: /\bcentre\b/i,
+  centre: /\bcenter\b/i,
   develop: /\bdevelops?\b/i,
   castle: /\bcastl(?:e|es|ing)\b/i,
   pin: /\bpins?\b/i,

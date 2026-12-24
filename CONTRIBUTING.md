@@ -22,7 +22,7 @@ Why, and how it is built: [`docs/fair-play.md`](docs/fair-play.md).
 ## Making a change
 
 How to build, test and package: [`docs/building.md`](docs/building.md). How the code is
-organised: [`docs/architecture.md`](docs/architecture.md).
+organized: [`docs/architecture.md`](docs/architecture.md).
 
 Before you open a pull request:
 
@@ -38,7 +38,7 @@ A few conventions:
 - Text in the interface lives in the message catalog (`app/src/lib/i18n/en.ts`), never in a
   component.
 - The interface follows the design system in [`design/system/`](design/system/design-system.md):
-  its tokens instead of fixed colours, and its components before new ones.
+  its tokens instead of fixed colors, and its components before new ones.
 - Keep to the style of the surrounding code; please do not reformat whole files.
 - New dependencies need a license that fits GPL-3.0-or-later, and an entry in
   `THIRD-PARTY-NOTICES.md`. Stockfish is never compiled in; Luft talks to it as a separate

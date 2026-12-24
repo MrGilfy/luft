@@ -56,6 +56,17 @@ pub fn app_info(state: State<'_, AppState>) -> AppInfo {
     }
 }
 
+/// A sound that could not be played, for the log: the page's own console is not kept anywhere.
+#[tauri::command]
+pub fn sound_failed(message: String) {
+    eprintln!("[sound] {}", one_line(&message, 300));
+}
+
+/// Text from the page as a single line of at most `max` characters.
+fn one_line(text: &str, max: usize) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(max).collect()
+}
+
 /// Checks a username with one public request to the platform. Runs off the main thread;
 /// the shared client serializes requests.
 #[tauri::command]
@@ -97,9 +108,10 @@ pub fn apply_window_theme(window: &Window, theme: Theme) {
 #[tauri::command]
 pub fn play_show(app: AppHandle, state: State<'_, AppState>, platform: Option<Platform>) {
     // No engine runs while a game can be in progress (rule 1): the live engine stops, the
-    // background analysis pauses.
+    // exercise played on from a mistake too, the background analysis pauses.
     if platform.is_some() {
         state.live.stop(&app);
+        state.play_on.stop();
     }
     state.analysis.set_play_visible(platform.is_some());
     play::on_main(&app, move || play::show(platform));

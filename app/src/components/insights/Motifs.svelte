@@ -14,7 +14,7 @@
   import { around, cap, motifName } from "./names";
   import Choice from "../Choice.svelte";
 
-  let { report }: { report: InsightsReport } = $props();
+  let { report, outdated }: { report: InsightsReport; outdated: number } = $props();
   const t = $derived(report.motifs);
   type Way = "allowed" | "missed";
 
@@ -54,7 +54,7 @@
   const all = (s: MotifSeries | { allowed: MoveRef[]; missed: MoveRef[] }) => [...s.allowed, ...s.missed];
 </script>
 
-<p class="ins-finding" class:quiet={!series}>{motifsSentence(report)}</p>
+<p class="ins-finding" class:quiet={!series}>{report.analyzed === 0 && outdated > 0 ? m.insights.update.soon : motifsSentence(report)}</p>
 
 {#if series}
   <div class="ins-sub-head">

@@ -7,7 +7,7 @@ import { filterable, groupThemes, isDue, isGone, matches, moveLabelAt, ordered, 
 const base: PuzzleItem = {
   id: 1,
   source: "game",
-  fen: "r2q1rk1/ppp3p1/3ppn1p/2b1p3/1P1nP2B/P1NP1N2/2P2PPP/R2Q1RK1 b - - 0 11",
+  fen: "r3qrk1/pp3ppp/2pp4/2b1p3/P2nP3/1PNP1N2/2P2PP1/R2Q1RK1 b - - 0 11",
   solution: ["d4f3", "d1f3", "c5d4"],
   kind: "win",
   themes: ["deflection", "long"],
@@ -77,7 +77,7 @@ describe("puzzles", () => {
   });
 
   it("names the material the solution takes, not the engine's later gains", () => {
-    const fen = "rnbqk2r/pp1p1ppp/2p2n2/2b1p3/4P3/2NPBP2/PPP3PP/R2QKBNR b KQkq - 1 5";
+    const fen = "r1bqk2r/pppp1ppp/2n2n2/2b1p3/4P3/2PPBP2/PP4PP/RN1QKBNR b KQkq - 0 5";
     const bishop = { piece: "bishop" as const, square: "e3", color: "white" as const };
     const p: PuzzleItem = {
       ...base,
@@ -94,10 +94,10 @@ describe("puzzles", () => {
       },
     };
     const reason = puzzleReason(p)!;
-    const text = sentences([reason], "black", "great")[0].segments.map((s) => ("text" in s ? s.text : s.san)).join("");
-    expect(text).toBe("The bishop on e3 was hanging: Bxe3 wins it.");
+    const text = sentences([reason], "black", "great", null, { user: "black", fen: p.fen, uci: p.solution[0] })[0].segments.map((s) => s.text).join("");
+    expect(text).toBe("Their bishop on e3 was unprotected, and this takes it.");
     // Taken back on the way: the knights cancel, the bishop stays.
-    const line = solutionTrade("2kr1b1r/1pp1qppp/p1Qp1n2/3N4/2PpP1bP/4BN2/PP3PP1/R3KB1R b KQ - 0 11", ["f6d5", "c6d5", "d4e3"]);
+    const line = solutionTrade("r4rk1/ppp2ppp/2Q2n2/3N4/3p4/4B3/PPP2PPP/R4RK1 b - - 0 15", ["f6d5", "c6d5", "d4e3"]);
     expect(line).toEqual({ won: [{ piece: "bishop", square: "e3", color: "white" }], gave: [] });
   });
 

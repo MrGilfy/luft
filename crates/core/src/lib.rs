@@ -6,6 +6,7 @@
 
 pub mod adapter;
 pub mod endgame;
+pub mod deviations;
 pub mod engine;
 pub mod explain;
 pub mod explorer;
@@ -18,6 +19,7 @@ pub mod paths;
 pub mod pgn;
 pub mod review;
 pub mod platform;
+pub mod play_on;
 pub mod puzzle;
 pub mod settings;
 pub mod uci;
@@ -25,4 +27,4 @@ pub mod update;
 
 pub use paths::AppPaths;
 pub use platform::Platform;
-pub use settings::{Accounts, AnalysisSettings, ClassLimits, Depth, EngineSettings, ImportSettings, ReviewSettings, Settings, SoundSettings, Theme, UiSettings, Voice};
+pub use settings::{Accounts, AnalysisSettings, BestMove, ClassLimits, Depth, EngineSettings, ImportSettings, ReviewSettings, Settings, SoundSettings, Theme, UiSettings, Voice};

@@ -18,6 +18,9 @@ view next to the training tools:
 - **Engines pause while you play.** As long as the Play view is visible, the background analysis
   pauses its engine processes (`app/src-tauri/src/analysis.rs`) and the analysis board's engine
   is stopped (`live.rs`). They continue when you leave Play.
+- **Playing on from a mistake is training.** "Play on from here" in the review starts from a position
+  of a finished game. While Play is open the button is gone, a running exercise ends, and the app
+  starts no engine for it (`app/src-tauri/src/play_on.rs`).
 
 ## Rule 2: no access to the play pages
 
@@ -35,6 +38,10 @@ How this is enforced (`app/src-tauri/src/play/`):
   decides from the target URL and the kind of navigation, like an address bar: link clicks to
   other sites open in the system browser, login flows and redirects stay. Nothing from the page
   is read, and only host names are ever logged.
+- **A page that cannot be reached.** The browser view reports that an address could not be loaded
+  (no network, no such address, no answer), and that a page has arrived; Luft hears nothing else.
+  When an address cannot be reached, the whole view is hidden and Luft's own interface says so,
+  with a button that loads the same address again. Nothing is put into the view.
 - **Windows:** WebView2 gives every page `window.chrome.webview.postMessage`. Nothing in Luft
   listens to it, and it is switched off for the play views before their first page loads, so a
   page cannot send anything to the app.

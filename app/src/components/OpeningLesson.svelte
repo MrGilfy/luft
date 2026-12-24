@@ -1,21 +1,24 @@
 <script lang="ts">
-  // An opening lesson's Watch phase (docs/opening-lessons-plan.md): the board from the lesson's
+  // An opening lesson's Watch phase: the board from the lesson's
   // side, the main line from the start position move by move, one sentence per move on why it is
   // played, in the chosen coach's voice (a bubble for Burl and Mila, Mila's terms in boxes; plain
   // text without a coach). Where nothing specific is found, only the move. An arrow on the board
-  // for what the sentence names. Keys: → or Enter next, ← back, Home, End, T to Try, Esc back.
+  // for what the sentence names. Keys: → or Enter next, ← back, Home, End, T to Try, W to
+  // What if …?, Esc back. Where the lesson's move is bad after a frequent other move of theirs, a
+  // note says so.
   import { onMount } from "svelte";
   import ChevronLeft from "@lucide/svelte/icons/chevron-left";
-  import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import Board, { type Arrow } from "./Board.svelte";
   import Coach from "./Coach.svelte";
   import Explorer from "./Explorer.svelte";
+  import LessonSteps from "./LessonSteps.svelte";
   import { fmt, m } from "../lib/i18n";
   import { lessonRun, lessonVoice } from "../lib/lessonRun.svelte";
   import type { TermNote } from "../lib/coach";
   import { isMine, moveText } from "../lib/openings.svelte";
   import { settings } from "../lib/settings.svelte";
   import { scrollEdge } from "../lib/scrollEdge";
+  import { carefulAt, words as deviationWords } from "../lib/whatIf.svelte";
 
   const t = m.openings.lesson;
 
@@ -31,6 +34,8 @@
         End: () => lessonRun.goTo(n),
         t: () => lessonRun.toTry(),
         T: () => lessonRun.toTry(),
+        w: () => lessonRun.toWhatIf(),
+        W: () => lessonRun.toWhatIf(),
         Escape: () => lessonRun.close(),
       };
       const action = keys[e.key];
@@ -49,6 +54,7 @@
   const voice = $derived(lessonVoice(settings.value.review?.voice));
   const coach = $derived(voice === "standard" ? null : voice);
   const arrows = $derived<Arrow[]>(now?.text && now.idea.arrow ? [{ orig: now.idea.arrow[0], dest: now.idea.arrow[1], kind: "yellow" }] : []);
+  const careful = $derived(lessonRun.lesson ? carefulAt(lessonRun.lesson, lessonRun.ply) : []);
   /** Mila's terms at this move, as the coach's boxes. */
   const notes = $derived<TermNote[]>(
     (now?.notes ?? []).map((term) => ({ term, ...m.lessons.mila.terms[term] }) as unknown as TermNote),
@@ -73,14 +79,12 @@
   <aside class="panel rv-panel op-panel" aria-label={t.panel}>
     <div class="panel-body" use:scrollEdge>
       <div class="section">
-        <button class="btn sm ghost lib-back" title={t.backTitle} onclick={() => lessonRun.close()}><ChevronLeft size={16} aria-hidden="true" />{t.back}</button>
-        <ol class="lesson-steps" aria-label={t.phasesLabel}>
-          <li aria-current="step">{t.phases.watch}</li>
-          <li>{t.phases.try}</li>
-        </ol>
-        <h1 class="lib-title">{lessonRun.name}</h1>
+        <div class="lesson-top">
+          <button class="btn sm ghost lib-back" title={t.backTitle} onclick={() => lessonRun.close()}><ChevronLeft size={16} aria-hidden="true" />{t.back}</button>
+          <LessonSteps />
+        </div>
+        <div class="lesson-name"><h1>{lessonRun.name}</h1>{#if now}<span class="num">{fmt(t.moveOf, { k: lessonRun.ply, n })}</span>{/if}</div>
         {#if now}
-          <p class="lesson-count num">{fmt(t.moveOf, { k: lessonRun.ply, n })}</p>
           <div class="lesson-move">
             <span class="lesson-san">{moveText(lessonRun.ply - 1, now.san)}</span>
             <span class="lesson-who">{now.idea.color === side ? t.yours : t.theirs[now.idea.color]}</span>
@@ -92,6 +96,7 @@
               {@render words()}
             {/if}
           {/if}
+          {#each careful as d (d.id)}<p class="lesson-careful"><strong>{t.whatIf.careful}</strong> {deviationWords(d.id).careful}</p>{/each}
         {:else}
           <p class="lesson-start">{t.start}</p>
         {/if}
@@ -101,16 +106,16 @@
           {/each}
         </div>
         <Explorer fen={board.fen} mark={lessonRun.lesson && lessonRun.ply < n ? { uci: lessonRun.lesson.uci[lessonRun.ply], label: "line" } : null} />
-        <p class="lesson-note">{t.tryNote}</p>
+        {#if !now}<p class="lesson-note">{t.tryNote}</p>{/if}
       </div>
     </div>
     <footer class="rv-foot lesson-foot">
       <button class="btn" title={t.prev} disabled={lessonRun.ply === 0} onclick={() => lessonRun.back()}><ChevronLeft aria-hidden="true" /></button>
       {#if lessonRun.ply < n}
-        <button class="btn primary" title={t.next} onclick={() => lessonRun.next()}>{m.welcome.next}<ChevronRight aria-hidden="true" /></button>
-        <button class="link-btn lesson-skip" title={t.toTryTitle} onclick={() => lessonRun.toTry()}>{t.skip}</button>
+        <button class="btn primary" title={t.next} onclick={() => lessonRun.next()}>{m.welcome.next} <span class="kbd">→</span></button>
+        <button class="btn lesson-skip" title={t.toTryTitle} onclick={() => lessonRun.toTry()}>{t.skip} <span class="kbd">T</span></button>
       {:else}
-        <button class="btn primary" title={t.toTryTitle} onclick={() => lessonRun.toTry()}>{t.toTry}</button>
+        <button class="btn primary" title={t.toTryTitle} onclick={() => lessonRun.toTry()}>{t.toTry} <span class="kbd">T</span></button>
       {/if}
     </footer>
   </aside>

@@ -1,10 +1,10 @@
 //! Insights screen: one report over the user's games for the filters in effect, and
-//! "Analyze the rest". Database work runs off the main thread.
+//! "Analyze the rest" and "Update all". Database work runs off the main thread.
 
 use std::{collections::HashMap, sync::Mutex};
 
 use luft_core::insights::{self, GameFacts, Report, Scan};
-use luft_store::{GameFilter, InsightOptions, Store};
+use luft_store::{GameFilter, InsightOptions, OutdatedGames, Store};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -17,9 +17,13 @@ pub struct InsightsPayload {
     pub report: Report,
     /// What the filters can offer (independent of the filters in effect).
     pub options: InsightOptions,
-    /// Half-moves of the games without a current analysis, and the measured time per
+    /// Games with an earlier rating only, left out of the accuracy ("Update all").
+    pub outdated: OutdatedGames,
+    /// Half-moves of the games never analyzed, and the measured time per
     /// half-move of a first analysis: the "Analyze the rest" estimate.
     pub rest_plies: u64,
+    /// The background analysis takes all of those without being asked (again).
+    pub rest_waiting: bool,
     pub ms_per_ply: Option<f64>,
 }
 
@@ -65,23 +69,36 @@ pub async fn insights_report(app: AppHandle, filter: GameFilter) -> CmdResult<In
         let scanned = add_mistakes(&store, &app.state::<AppState>().mistakes, &mut games).map_err(|e| e.to_string())?;
         let report = insights::report(&games, now_ms());
         let options = store.insight_options().map_err(|e| e.to_string())?;
-        let rest_plies = store.unanalyzed_plies(&filter).map_err(|e| e.to_string())?;
+        let (rest_plies, rest_waiting) = store.unanalyzed(&filter).map_err(|e| e.to_string())?;
         let ms_per_ply = store.ms_per_ply().map_err(|e| e.to_string())?;
+        let outdated = store.outdated_games(&filter).map_err(|e| e.to_string())?;
         eprintln!("[insights] {} games ({scanned} newly scanned for motifs) in {} ms", games.len(), started.elapsed().as_millis());
-        Ok(InsightsPayload { report, options, rest_plies, ms_per_ply })
+        Ok(InsightsPayload { report, options, outdated, rest_plies, rest_waiting, ms_per_ply })
     })
     .await
     .map_err(|e| e.to_string())?
 }
 
-/// "Analyze the rest": the filter's games without a current analysis go to the background
+/// "Analyze the rest": the filter's games never analyzed go to the background
 /// analysis (whatever "Analyze automatically" says), which resumes if it was paused or stopped.
 /// Returns how many games were added.
 #[tauri::command]
 pub async fn insights_analyze(app: AppHandle, filter: GameFilter) -> CmdResult<u32> {
+    to_background(app, move |store| store.request_analysis(&filter)).await
+}
+
+/// "Update all": the filter's games with an earlier rating only are rated again in the
+/// background, whatever the setting; the request is stored and outlives a restart. Returns how
+/// many games were added.
+#[tauri::command]
+pub async fn insights_update(app: AppHandle, filter: GameFilter) -> CmdResult<u32> {
+    to_background(app, move |store| store.request_update(&filter)).await
+}
+
+async fn to_background(app: AppHandle, ask: impl FnOnce(&mut Store) -> luft_store::Result<u32> + Send + 'static) -> CmdResult<u32> {
     let added = tauri::async_runtime::spawn_blocking({
         let app = app.clone();
-        move || open_store(&app)?.request_analysis(&filter).map_err(|e| e.to_string())
+        move || ask(&mut open_store(&app)?).map_err(|e| e.to_string())
     })
     .await
     .map_err(|e| e.to_string())??;

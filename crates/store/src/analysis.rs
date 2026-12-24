@@ -49,8 +49,18 @@ const NEEDS: &str = "NOT EXISTS (SELECT 1 FROM analyses a WHERE a.game_id = g.id
 const NEEDS_OR_RUNNING: &str = "NOT EXISTS (SELECT 1 FROM analyses a WHERE a.game_id = g.id AND a.engine_config_id = k.engine_config_id
     AND a.model_version = k.model_version AND a.thresholds_hash = k.thresholds_hash AND a.status IN ('done', 'failed'))";
 /// SQL: game `g` belongs to the background scope. `auto_analyze`: 1 flagged by a sync ("new
-/// games"), 2 asked for by the user ("Analyze the rest" in Insights; taken whatever the setting).
-const IN_SCOPE: &str = "(k.auto = 'all' OR (k.auto = 'new' AND g.auto_analyze = 1) OR g.auto_analyze = 2)";
+/// games"), 2 asked for by the user ("Analyze the rest" in Insights; taken whatever the setting),
+/// 3 rated by an earlier model and among the newest when a new one came (as "new games"), 4 the
+/// user asked to rate it again ("Update all" in Insights; taken whatever the setting).
+pub(crate) const IN_SCOPE: &str = "(k.auto = 'all' OR (k.auto = 'new' AND g.auto_analyze IN (1, 3)) OR g.auto_analyze IN (2, 4))";
+/// SQL: game `g` was analyzed, but only with other settings or an earlier model. A game whose
+/// new analysis failed is not among them: it is not tried again by itself.
+pub(crate) const OUTDATED: &str = "(EXISTS (SELECT 1 FROM analyses a WHERE a.game_id = g.id AND a.status = 'done')
+    AND NOT EXISTS (SELECT 1 FROM analyses a WHERE a.game_id = g.id AND a.engine_config_id = k.engine_config_id
+    AND a.model_version = k.model_version AND a.thresholds_hash = k.thresholds_hash AND a.status IN ('done', 'failed')))";
+/// The share of a first analysis's time that rating a game again takes (its positions are stored,
+/// only the special moves are searched again); used until some games here have been measured.
+const AGAIN_SHARE: f64 = 0.4;
 
 /// Lines of one position as stored, with their origin.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -136,20 +146,37 @@ impl Store {
     }
 
     /// Records the analysis settings in effect: results of other settings are outdated from now
-    /// on, and `auto` says which games the background analysis takes on its own.
+    /// on, and `auto` says which games the background analysis takes on its own. A newer model
+    /// than the one recorded (an update of Luft) flags the newest games analyzed before, as many
+    /// as a sync's, if new games are analyzed automatically; the others wait until they are opened
+    /// or the user asks. The flags are stored, so a restart goes on where it stopped.
     pub fn set_analysis_key(&mut self, key: &AnalysisKey, auto: AutoAnalyze) -> Result<()> {
-        self.conn.execute(
+        let tx = self.conn.transaction()?;
+        let before: Option<u32> = tx.query_row("SELECT model_version FROM analysis_key WHERE id = 1", [], |r| r.get(0)).optional()?;
+        tx.execute(
             "INSERT INTO analysis_key (id, engine_config_id, model_version, thresholds_hash, auto) VALUES (1, ?1, ?2, ?3, ?4)
              ON CONFLICT (id) DO UPDATE SET engine_config_id = excluded.engine_config_id,
                  model_version = excluded.model_version, thresholds_hash = excluded.thresholds_hash, auto = excluded.auto",
             params![key.config, key.model_version, key.thresholds, auto_id(auto)],
         )?;
+        if auto == AutoAnalyze::New && before.is_some_and(|b| b < key.model_version) {
+            tx.execute(
+                &format!(
+                    "UPDATE games SET auto_analyze = 3 WHERE auto_analyze = 0 AND id IN (
+                         SELECT g.id FROM games g, analysis_key k WHERE k.id = 1 AND {OUTDATED}
+                         ORDER BY g.played_at DESC, g.id DESC LIMIT ?1)"
+                ),
+                params![AutoAnalyze::NEW_GAMES],
+            )?;
+        }
+        tx.commit()?;
         Ok(())
     }
 
     /// The next game to analyze: the preferred (open) game if it lacks a current result, else
-    /// (unless `background` is false) the background scope's next game: flagged new games
-    /// first, then (scope "all") never analyzed games, then outdated ones, newest first.
+    /// (unless `background` is false) the background scope's next game: requested and new games
+    /// first, then (scope "all") never analyzed games, then outdated ones, newest first. Games
+    /// only rated again never hold up new ones.
     pub fn next_to_analyse(&self, preferred: Option<i64>, background: bool) -> Result<Option<i64>> {
         if let Some(id) = preferred
             && self.needs_analysis(id)?
@@ -164,7 +191,7 @@ impl Store {
             .query_row(
                 &format!(
                     "SELECT g.id FROM games g, analysis_key k WHERE k.id = 1 AND {NEEDS} AND {IN_SCOPE}
-                     ORDER BY g.auto_analyze DESC,
+                     ORDER BY CASE g.auto_analyze WHEN 2 THEN 0 WHEN 1 THEN 1 ELSE 2 END,
                          EXISTS (SELECT 1 FROM analyses d WHERE d.game_id = g.id AND d.status = 'done') ASC,
                          g.played_at DESC, g.id DESC
                      LIMIT 1"
@@ -216,6 +243,39 @@ impl Store {
                        AND b.engine_config_id = a.engine_config_id)
                  ORDER BY a.id DESC LIMIT 50)",
             [],
+            |r| r.get(0),
+        )?)
+    }
+
+    /// The same for games rated again: their positions were searched before with this engine and
+    /// depth. Until some have been measured, a share of [`Self::ms_per_ply`].
+    pub fn ms_per_ply_again(&self) -> Result<Option<f64>> {
+        let measured: Option<f64> = self.conn.query_row(
+            "SELECT SUM(finished_at - started_at) * 1.0 / NULLIF(SUM(plies), 0) FROM (
+                 SELECT a.finished_at, a.started_at, g.ply_count AS plies
+                 FROM analyses a JOIN games g ON g.id = a.game_id JOIN analysis_key k ON k.id = 1
+                 WHERE a.status = 'done' AND a.engine_config_id = k.engine_config_id AND a.model_version = k.model_version
+                   AND a.thresholds_hash = k.thresholds_hash AND g.ply_count > 0
+                   AND a.finished_at IS NOT NULL AND a.started_at IS NOT NULL
+                   AND EXISTS (SELECT 1 FROM analyses b WHERE b.game_id = a.game_id AND b.id < a.id
+                       AND b.engine_config_id = a.engine_config_id AND b.status = 'done')
+                 ORDER BY a.finished_at DESC LIMIT 50)",
+            [],
+            |r| r.get(0),
+        )?;
+        Ok(match measured {
+            Some(ms) => Some(ms),
+            None => self.ms_per_ply()?.map(|ms| ms * AGAIN_SHARE),
+        })
+    }
+
+    /// Whether a game was analyzed before with the engine and depth in effect: rating it again is
+    /// much faster than a first analysis.
+    pub fn analyzed_before(&self, game_id: i64) -> Result<bool> {
+        Ok(self.conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM analyses a, analysis_key k WHERE k.id = 1 AND a.game_id = ?1
+                 AND a.engine_config_id = k.engine_config_id AND a.status = 'done')",
+            params![game_id],
             |r| r.get(0),
         )?)
     }
@@ -432,6 +492,7 @@ impl Store {
                         "endgame" => luft_core::review::Phase::Endgame,
                         _ => luft_core::review::Phase::Opening,
                     },
+                    contradicted: false,
                 })
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;

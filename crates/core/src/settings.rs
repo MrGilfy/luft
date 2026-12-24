@@ -307,8 +307,8 @@ impl Default for OpeningSettings {
 /// The facts are the same; only the words change.
 ///
 /// The `Default` is what a settings file without the key means: the standard tone, as before
-/// there were coaches, so an existing installation never changes its voice silently (owner,
-/// 2026-12-17). A new installation starts with Burl ([`Settings::load`] without a file).
+/// there were coaches, so an existing installation never changes its voice silently.
+/// A new installation starts with Burl ([`Settings::load`] without a file).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Voice {
@@ -320,12 +320,25 @@ pub enum Voice {
     Mila,
 }
 
+/// When the review shows the engine's best move instead of a move of the game.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum BestMove {
+    /// Hidden until asked for ("Show best move", B), so you can think first.
+    #[default]
+    Click,
+    /// Shown at once, as before.
+    Now,
+}
+
 /// The Game Review.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ReviewSettings {
     /// Chosen on the welcome screen and in Settings → Review.
     pub voice: Voice,
+    /// Settings → Review, "Best move".
+    pub best_move: BestMove,
 }
 
 /// The update hint (Windows only; the Flatpak and the Linux packages leave updates to their
@@ -389,7 +402,7 @@ impl Settings {
     /// The settings of a new installation: the defaults, with Burl as the coach. (A file that
     /// lacks the coach keeps the standard tone, see [`Voice`].)
     pub fn fresh() -> Self {
-        Self { review: ReviewSettings { voice: Voice::Burl }, ..Self::default() }
+        Self { review: ReviewSettings { voice: Voice::Burl, ..ReviewSettings::default() }, ..Self::default() }
     }
 
     /// Writes the settings atomically (temp file + rename), creating the directory if needed.
@@ -471,6 +484,15 @@ mod tests {
             assert_eq!(s.review.voice, voice);
             assert!(toml::to_string(&s).unwrap().contains(&format!("voice = \"{id}\"")));
         }
+    }
+
+    #[test]
+    fn the_best_move_waits_for_a_click_unless_set_otherwise() {
+        let s: Settings = toml::from_str("[review]\nvoice = \"mila\"\n").unwrap();
+        assert_eq!(s.review.best_move, BestMove::Click);
+        let s: Settings = toml::from_str("[review]\nbest_move = \"now\"\n").unwrap();
+        assert_eq!(s.review.best_move, BestMove::Now);
+        assert!(toml::to_string(&s).unwrap().contains("best_move = \"now\""));
     }
 
     #[test]

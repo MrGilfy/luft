@@ -1,6 +1,6 @@
 <script lang="ts">
   // Bottom of the game list: sync state per account (dot shape + words), the import's
-  // progress and result, and the drop hint.
+  // progress and result; not there at all while there is nothing to report.
   import { onMount } from "svelte";
   import { ago, countdown, monthLabel } from "../lib/format";
   import { games } from "../lib/games.svelte";
@@ -69,6 +69,8 @@
   const stateClass: Record<string, string> = { running: "busy", paused: "paused", failed: "error" };
   const failed = $derived(games.sync.accounts.some((a) => a.phase === "failed"));
   const imp = $derived(games.imports);
+  /** Nothing to report: no bar, a row more for the games. */
+  const quiet = $derived(!games.sync.running && !games.sync.accounts.length && !["importing", "done", "failed"].includes(imp.step));
 </script>
 
 {#if games.sync.running}
@@ -77,6 +79,7 @@
     <i style:width={steps ? `${Math.round(((steps.done + 0.5) / Math.max(steps.total, 1)) * 100)}%` : "8%"}></i>
   </div>
 {/if}
+{#if !quiet}
 <footer class="statusbar" aria-live="polite">
   {#if imp.step === "importing"}
     <span class="sync-item busy"><span class="state-dot"></span><span class="msg">{fmt(m.pgn.importing, { n: (imp.progress?.games ?? 0).toLocaleString("en-GB") })}</span></span>
@@ -121,8 +124,8 @@
       <button class="link-btn small" onclick={() => games.syncNow()}>{m.sync.retry}</button>
     {/if}
   {/if}
-  <span class="hint">{m.sync.dropHint}</span>
 </footer>
+{/if}
 
 <style>
   .small {

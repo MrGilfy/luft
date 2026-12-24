@@ -17,7 +17,7 @@ use crate::{
 };
 
 /// Time trouble: under this share of the estimated total time, base + 40 × increment (as
-/// Lichess estimates a game's length; at 10+0 it is 60 s). Owner's decision, 2026-12-03.
+/// Lichess estimates a game's length; at 10+0 it is 60 s).
 pub const TROUBLE_SHARE: f64 = 0.1;
 /// Expected points at the last own move that count as "a better position" when lost on time.
 const BETTER_EP: f64 = 0.6;

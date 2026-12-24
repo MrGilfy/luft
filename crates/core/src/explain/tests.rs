@@ -631,8 +631,8 @@ fn motif_of(fen: &str, pv: &[&str], attacker: Color) -> Option<Motif> {
 
 #[test]
 fn removing_the_defender() {
-    // A game (9. Ng5): Nxc4 dxc4 lures the d3 pawn away from e4, and Nxe4 wins the pawn.
-    let m = motif_of("r1bq1rk1/ppp2ppp/1b1p1n2/nP2p1N1/2B1P3/2PP4/P4PPP/RNBQ1RK1 b - - 2 9", &["a5c4", "d3c4", "h7h6", "g5f3", "f6e4"], Color::Black);
+    // Nxc4 dxc4 lures the d3 pawn away from e4, and Nxe4 wins the pawn.
+    let m = motif_of("r4rk1/ppp2ppp/1b1p1n2/n3p1N1/2B1P3/P2PB3/1PP2PPP/R4RK1 b - - 0 14", &["a5c4", "d3c4", "h7h6", "g5f3", "f6e4"], Color::Black);
     let Some(Motif::RemovesDefender { defender, target, lured: true, .. }) = &m else { panic!("{m:?}") };
     assert_eq!((piece(defender), piece(target)), (("pawn", "d3"), ("pawn", "e4")));
     // Taking the defender itself: Bxf6 Kxf6 (an even trade), then Nxd5+ wins the pawn it held.
@@ -642,9 +642,9 @@ fn removing_the_defender() {
 
 #[test]
 fn a_quiet_move_that_threatens_a_double_attack() {
-    // A game (10. d4): it threatens dxe5 against the queen on f6 and the bishop on d6;
+    // 12. d4 threatens dxe5 against the queen on f6 and the bishop on d6;
     // after Qe6 Nxd6+ Qxd6 the pawn on e5 falls.
-    let m = motif_of("r1b1k1nr/pppp1ppp/3b1q2/1P2p3/2N1P3/2P2N2/P2P1PPP/R1BQ1RK1 w kq - 3 10", &["d2d4", "f6e6", "c4d6", "e6d6", "f3e5"], Color::White);
+    let m = motif_of("r3k2r/ppp2ppp/3b1q2/4p3/2N5/2P2N2/PP1P1PPP/R3R1K1 w kq - 0 12", &["d2d4", "f6e6", "c4d6", "e6d6", "f3e5"], Color::White);
     let Some(Motif::Threat { by, threat, targets }) = &m else { panic!("{m:?}") };
     assert_eq!((piece(by), threat.as_str()), (("pawn", "d2"), "dxe5"));
     assert_eq!(targets.len(), 2);
@@ -664,10 +664,9 @@ fn a_trapped_piece() {
 
 #[test]
 fn a_pin_that_breaks() {
-    // A game (15… O-O-O): the queen on g6 pins g2 and so keeps the bishop on h3 safe; once it
+    // The queen on g6 pins g2 and so keeps the bishop on h3 safe; once it
     // takes on e4 and is traded, gxh3 wins the bishop, at the eleventh half-move.
-    let mut start = pos("r3k1nr/ppp2ppp/3p2q1/1P6/3QP3/2P1NN1b/P4PPP/R4RK1 b kq - 0 15");
-    start.play_unchecked(parse(&start, "e8c8").unwrap());
+    let start = pos("2kr2nr/ppp2p1p/3pp1q1/1P6/P2QP3/4N2b/2P2PPP/3R1RK1 w - - 0 16");
     let pv: Vec<String> = ["d4a7", "g8f6", "a7a8", "c8d7", "a8b7", "g6e4", "b7c6", "e4c6", "b5c6", "d7c6", "g2h3", "h8e8"].map(String::from).to_vec();
     assert!(motifs::win(&Walk::new(&start, &pv, 31), Color::White, &[], None).is_none());
     let walk = Walk::with_limit(&start, &pv, 31, motifs::PIN_BREAKS_MAX);

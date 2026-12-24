@@ -15,7 +15,7 @@ const defaults: Settings = {
   puzzles: { repeat_own: true },
   endgames: { folder: null, lichess_api: false },
   openings: { play_on: true, explorer_band: null, explorer_speed: "rapid" },
-  review: { voice: "standard" },
+  review: { voice: "standard", best_move: "click" },
   updates: { check: null, dismissed: null },
 };
 const prefersLight = typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: light)") : null;

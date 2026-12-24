@@ -1,18 +1,20 @@
 <script lang="ts">
   // The board (chessground, GPL-3.0-or-later) in the Walnut colors. Every arrow is drawn as our
-  // own shape (design system, "Arrows"): straight, or L-shaped for knight jumps. chessground
-  // keeps the right-click drawing input; its own straight arrows are replaced right away.
+  // own shape (design system, "Arrows"): straight, or L-shaped for knight jumps. What the user
+  // draws with the right button is a layer of our own (`lib/board/drawings.ts`), chessground's
+  // drawing is off.
   // A pawn reaching the last rank opens the promotion picker: four pieces in a column over
   // the promotion square; Esc or a click beside it takes the move back.
-  import { onMount, tick } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import { Chessground } from "@lichess-org/chessground";
   import type { Api } from "@lichess-org/chessground/api";
   import type { DrawShape } from "@lichess-org/chessground/draw";
   import type { Key } from "@lichess-org/chessground/types";
   import "@lichess-org/chessground/assets/chessground.base.css";
   import "@lichess-org/chessground/assets/chessground.cburnett.css";
-  import { arrowSvg, BRUSH_KIND, type ArrowKind } from "../lib/board/arrows";
+  import { arrowSvg, ownArrowPoints, type ArrowKind } from "../lib/board/arrows";
   import { badgeSvg, type MoveClass } from "../lib/board/badges";
+  import { Pen, squareAt, type Drawing } from "../lib/board/drawings";
   import { m } from "../lib/i18n";
   import { inApp } from "../lib/ipc";
 
@@ -24,6 +26,8 @@
     orig: string;
     dest: string;
     kind: ArrowKind;
+    /** What the arrow shows, said beside it while the mouse is on it. */
+    label?: string;
   }
 
   /** A square an explanation names: the piece at stake (`target`) or the one winning it
@@ -73,39 +77,39 @@
     return orientation === "white" ? { left: file * 12.5, top: (7 - rank) * 12.5 } : { left: (7 - file) * 12.5, top: rank * 12.5 };
   }
 
+  /** The arrow under the mouse: its label, beside the mouse. */
+  let tip = $state<{ text: string; x: number; y: number } | null>(null);
+  function hover(e: MouseEvent) {
+    const said = arrows.filter((a) => a.label);
+    if (!said.length) return void (tip = null);
+    const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const x = ((e.clientX - box.left) / box.width) * 8;
+    const y = ((e.clientY - box.top) / box.height) * 8;
+    const on = said.find((a) => {
+      const [p, q] = [squarePos(a.orig), squarePos(a.dest)].map((s) => ({ x: s.left / 12.5 + 0.5, y: s.top / 12.5 + 0.5 }));
+      const dx = Math.abs(p.x - q.x), dy = Math.abs(p.y - q.y);
+      const bend = Math.min(dx, dy) === 1 && Math.max(dx, dy) === 2 ? (dx === 2 ? { x: q.x, y: p.y } : { x: p.x, y: q.y }) : null;
+      return bend ? near(x, y, p, bend) || near(x, y, bend, q) : near(x, y, p, q);
+    });
+    tip = on ? { text: on.label!, x: x * 12.5, y: y * 12.5 } : null;
+  }
+  function near(x: number, y: number, a: { x: number; y: number }, b: { x: number; y: number }): boolean {
+    const l = (b.x - a.x) ** 2 + (b.y - a.y) ** 2;
+    const t = Math.max(0, Math.min(1, ((x - a.x) * (b.x - a.x) + (y - a.y) * (b.y - a.y)) / l));
+    return Math.hypot(x - a.x - t * (b.x - a.x), y - a.y - t * (b.y - a.y)) < 0.24;
+  }
+
   let el: HTMLDivElement;
   let cg: Api | undefined;
-  /** Arrows and circles the user drew on this position. */
-  let userShapes: { orig: Key; dest?: Key; brush: string }[] = [];
+  /** Arrows and squares the user drew on this position. */
+  let drawings = $state.raw<readonly Drawing[]>([]);
+  const pen = new Pen((list) => (drawings = list));
 
   const custom = (orig: string, dest: string, kind: ArrowKind): DrawShape => ({
     orig: orig as Key,
     dest: dest as Key,
     customSvg: { html: arrowSvg(orig as Key, dest as Key, kind, orientation) },
   });
-
-  /** User shapes as chessground shapes: arrows as our custom outline, circles as they are. */
-  function userDrawShapes(): DrawShape[] {
-    return userShapes.map((s) =>
-      s.dest && s.dest !== s.orig ? custom(s.orig, s.dest, BRUSH_KIND[s.brush] ?? "better") : { orig: s.orig, brush: s.brush },
-    );
-  }
-
-  /** chessground added or erased a shape: keep our own list and redraw. */
-  function onShapesChange(shapes: DrawShape[]) {
-    if (!cg) return;
-    if (shapes.length === 0) {
-      userShapes = [];
-    } else {
-      // New shapes come in raw (with a brush, without customSvg); toggling one removes it.
-      for (const s of shapes.filter((x) => x.brush && !x.customSvg)) {
-        const same = (u: (typeof userShapes)[number]) => u.orig === s.orig && u.dest === s.dest && u.brush === s.brush;
-        if (userShapes.some(same)) userShapes = userShapes.filter((u) => !same(u));
-        else userShapes = [...userShapes, { orig: s.orig, dest: s.dest, brush: s.brush! }];
-      }
-    }
-    cg.setShapes(userDrawShapes());
-  }
 
   onMount(() => {
     cg = Chessground(el, {
@@ -122,11 +126,48 @@
         showDests: true,
         events: { after: (orig, dest) => afterMove(orig, dest) },
       },
-      drawable: { enabled: !mini, visible: true, defaultSnapToValidMove: true, onChange: onShapesChange },
+      drawable: { enabled: false, visible: true },
     });
     if (!inApp && import.meta.env.DEV && !mini) devPromo = new URLSearchParams(location.search).get("promo");
-    return () => cg?.destroy();
+    const undraw = mini ? undefined : listen();
+    return () => {
+      undraw?.();
+      cg?.destroy();
+    };
   });
+
+  /** The square under the mouse, null beside the board. */
+  function squareUnder(e: MouseEvent): string | null {
+    const r = el.getBoundingClientRect();
+    return squareAt((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, orientation);
+  }
+
+  /** The mouse for the user's drawings. On the document, since a drag may end anywhere, and
+   *  before chessground: a left press clears the drawings and still picks up the piece. */
+  function listen() {
+    // The right button went down on this board: no menu, wherever it is released (Windows
+    // opens it only then).
+    let ours = false;
+    const down = (e: MouseEvent) => {
+      const on = el.parentElement!.contains(e.target as Node) && !picking;
+      ours = on && e.button === 2;
+      if (ours) e.preventDefault();
+      // The right button while a piece is held puts the piece back (chessground), no more.
+      pen.down(e.button, on && !cg?.state.draggable.current ? squareUnder(e) : null);
+    };
+    const up = (e: MouseEvent) => pen.up(e.button, squareUnder(e), e);
+    const menu = (e: MouseEvent) => {
+      if (ours) e.preventDefault();
+    };
+    document.addEventListener("mousedown", down, true);
+    document.addEventListener("mouseup", up, true);
+    document.addEventListener("contextmenu", menu, true);
+    return () => {
+      document.removeEventListener("mousedown", down, true);
+      document.removeEventListener("mouseup", up, true);
+      document.removeEventListener("contextmenu", menu, true);
+    };
+  }
 
   // Dev only, outside the app (screenshots): ?promo=c7c8 opens the picker for that move once
   // a position has a piece on c7.
@@ -186,8 +227,7 @@
     if (!cg) return;
     if (fen !== shownFen) {
       shownFen = fen;
-      userShapes = [];
-      cg.setShapes([]);
+      pen.clear();
       picking = null;
     }
     sync();
@@ -198,6 +238,18 @@
     }
   });
 
+  // A drawing alone sets nothing but the squares: a new `fen` would drop the piece just taken up.
+  $effect(() => {
+    cg?.set({ highlight: { custom: squareClasses(drawings) } });
+  });
+
+  /** Our classes on squares: what an explanation names, and the squares the user marked. */
+  function squareClasses(drawn: readonly Drawing[]): Map<Key, string> {
+    const out = new Map(marks.map((mk) => [mk.square as Key, `mark-${mk.kind} mark-${mk.tone}`]));
+    for (const d of drawn) if (d.from === d.to) out.set(d.from as Key, `${out.get(d.from as Key) ?? ""} drawn drawn-${d.color}`.trim());
+    return out;
+  }
+
   function sync() {
     if (!cg) return;
     cg.set({
@@ -206,16 +258,23 @@
       turnColor: turn,
       lastMove: lastMove as Key[] | undefined,
       check: check ? turn : false,
-      highlight: { lastMove: true, check: true, custom: new Map(marks.map((mk) => [mk.square as Key, `mark-${mk.kind} mark-${mk.tone}`])) },
+      highlight: { lastMove: true, check: true, custom: squareClasses(untrack(() => drawings)) },
       movable: { color: onmove ? turn : undefined, dests: dests as Map<Key, Key[]> },
     });
     cg.setAutoShapes(arrows.map((a) => custom(a.orig, a.dest, a.kind)));
-    cg.setShapes(userDrawShapes());
   }
 </script>
 
-<div class="board-wrap" class:mini>
+<div class="board-wrap" class:mini oncontextmenu={(e) => e.preventDefault()} onmousemove={hover} onmouseleave={() => (tip = null)} role="presentation">
+  {#if tip}<div class="arrow-tip" class:left={tip.x > 60} style:left="{tip.x}%" style:top="{tip.y}%">{tip.text}</div>{/if}
   <div class="cg-wrap" bind:this={el}></div>
+  {#if drawings.some((d) => d.from !== d.to)}
+    <svg class="drawings" viewBox="0 0 8 8" aria-hidden="true">
+      {#each drawings.filter((d) => d.from !== d.to) as d (d.from + d.to)}
+        <polygon points={ownArrowPoints(d.from, d.to, orientation)} style:fill="var(--draw-{d.color})" />
+      {/each}
+    </svg>
+  {/if}
   {#if badge}
     {@const p = squarePos(badge.square)}
     <!-- A third of a square (half on a small board), in the top-right corner of the target
@@ -252,9 +311,13 @@
 </div>
 
 <style>
+  /* The frame is a multiple of eight device pixels wide and the board fills it, so whatever is
+     placed on the frame (drawings, class symbol, promotion, rings) sits on the board. The
+     fraction keeps a room that is such a multiple already, a hair less after the browser's own
+     rounding, from losing a whole step. */
   .board-wrap {
     position: relative;
-    width: 100%;
+    width: round(down, 100% + 0.05px, var(--board-step));
     aspect-ratio: 1;
     border-radius: var(--board-radius);
     box-shadow: var(--board-shadow);
@@ -266,6 +329,21 @@
     z-index: 10;
     pointer-events: none;
     filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.45));
+  }
+  /* The user's arrows: over the pieces and the app's arrows, under the class symbol. */
+  .drawings {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 9;
+    pointer-events: none;
+  }
+  .board-wrap :global(.app-arrow) {
+    stroke: var(--arrow-contour);
+    stroke-width: 3.5;
+    stroke-linejoin: round;
+    paint-order: stroke;
   }
   .mini {
     box-shadow: none;
@@ -320,6 +398,12 @@
     width: 100%;
     height: 100%;
   }
+  /* chessground rounds the board down on its own and writes the size here. The frame is rounded
+     already; a second rounding could only make the two differ. */
+  .board-wrap :global(cg-container) {
+    width: 100% !important;
+    height: 100% !important;
+  }
   /* Squares in the Walnut board colors: a8 light. */
   .board-wrap :global(cg-board) {
     border-radius: var(--board-radius);
@@ -356,6 +440,33 @@
   }
   .board-wrap :global(cg-board square.check) {
     background: radial-gradient(ellipse at center, var(--sq-check) 0%, transparent 75%);
+  }
+  /* Squares the user marked: the whole square tinted under its piece, over the last move's color.
+     As an image, so the legal targets and the check keep their own drawing on top. */
+  .board-wrap :global(cg-board square.drawn) {
+    --tint: linear-gradient(var(--drawn) 0 0);
+    background-image: var(--tint);
+  }
+  .board-wrap :global(cg-board square.drawn-orange) {
+    --drawn: var(--sq-draw-orange);
+  }
+  .board-wrap :global(cg-board square.drawn-red) {
+    --drawn: var(--sq-draw-red);
+  }
+  .board-wrap :global(cg-board square.drawn-blue) {
+    --drawn: var(--sq-draw-blue);
+  }
+  .board-wrap :global(cg-board square.drawn-green) {
+    --drawn: var(--sq-draw-green);
+  }
+  .board-wrap :global(cg-board square.drawn.move-dest) {
+    background-image: radial-gradient(var(--sq-dest) 19%, transparent 20%), var(--tint);
+  }
+  .board-wrap :global(cg-board square.drawn.oc.move-dest) {
+    background-image: radial-gradient(transparent 0 79%, var(--sq-dest) 80%), var(--tint);
+  }
+  .board-wrap :global(cg-board square.drawn.check) {
+    background-image: radial-gradient(ellipse at center, var(--sq-check) 0%, transparent 75%), var(--tint);
   }
   /* Coordinates: ranks along the left edge, files along the bottom, lower case (notation is
      never transformed), colored for the square they sit on. */

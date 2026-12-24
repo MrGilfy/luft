@@ -4,10 +4,10 @@ use std::path::PathBuf;
 
 use luft_core::{
     Platform,
-    explain::{MoveFacts, explain_game},
+    explain::{MoveFacts, explain_game, idea::{GameIdeas, review_ideas}},
     game::Source,
 };
-use luft_store::{Cursor, GameDetail, GameFilter, GamePage, InsightOptions, RatingLine, Store, StoredReview, Summary};
+use luft_store::{CoachPast, Cursor, GameDetail, GameFilter, GamePage, InsightOptions, RatingLine, SaidLines, Store, StoredReview, Summary};
 use tauri::{AppHandle, Manager, State};
 
 use crate::{
@@ -156,6 +156,34 @@ pub async fn explain_moves(app: AppHandle, id: i64) -> CmdResult<Vec<MoveFacts>>
     .await
 }
 
+/// What each move of an analysed game does, and after a mistake what the best move instead and
+/// the other side's best reply would do: the review's coach says it in words.
+#[tauri::command]
+pub async fn move_ideas(app: AppHandle, id: i64) -> CmdResult<Vec<GameIdeas>> {
+    with_store(app, move |store| {
+        let (Some(detail), Some(stored)) = (store.game_detail(id)?, store.load_review(id)?) else { return Ok(Vec::new()) };
+        let Some(review) = stored.review.as_ref() else { return Ok(Vec::new()) };
+        if detail.game.variant == "chess960" {
+            return Ok(Vec::new());
+        }
+        let moves: Vec<String> = detail.moves.iter().map(|m| m.uci.clone()).collect();
+        Ok(review_ideas(detail.initial_fen.as_deref(), &moves, review, &stored.lines))
+    })
+    .await
+}
+
+/// What a coach said before: in this game, and when last in the others.
+#[tauri::command]
+pub async fn coach_past(app: AppHandle, id: i64, coach: String) -> CmdResult<CoachPast> {
+    with_store(app, move |store| store.coach_past(id, &coach)).await
+}
+
+/// Keeps which of its lines a coach says at which move of a game.
+#[tauri::command]
+pub async fn coach_remember(app: AppHandle, id: i64, coach: String, said: SaidLines) -> CmdResult<()> {
+    with_store(app, move |store| store.remember_coach_lines(id, &coach, &said)).await
+}
+
 #[tauri::command]
 pub fn analysis_status(state: State<'_, AppState>) -> AnalysisStatus {
     state.analysis.status()
@@ -182,19 +210,7 @@ pub fn analysis_stop(state: State<'_, AppState>) {
 /// The engine's better line instead of the move at `ply`, at least about eight half-moves long.
 #[tauri::command]
 pub async fn better_line(app: AppHandle, game_id: i64, ply: u32) -> CmdResult<Vec<String>> {
-    tauri::async_runtime::spawn_blocking(move || crate::retry::better_line(&app, game_id, ply))
-        .await
-        .map_err(|e| e.to_string())?
-}
-
-/// Classifies a move tried instead of a mistake (retry): `ply` is the mistake's half-move.
-#[tauri::command]
-pub async fn retry_check(app: AppHandle, game_id: i64, ply: u32, uci: String) -> CmdResult<crate::retry::RetryResult> {
-    let valid = (4..=5).contains(&uci.len()) && uci.bytes().all(|b| b.is_ascii_alphanumeric());
-    if !valid {
-        return Err("invalid move".into());
-    }
-    tauri::async_runtime::spawn_blocking(move || crate::retry::check(&app, game_id, ply, &uci))
+    tauri::async_runtime::spawn_blocking(move || crate::better::better_line(&app, game_id, ply))
         .await
         .map_err(|e| e.to_string())?
 }

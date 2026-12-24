@@ -54,6 +54,14 @@
     <content_attribute id="social-chat">mild</content_attribute>
   </content_rating>
   <releases>
+    <release version="0.3.0" date="2026-12-23">
+      <url type="details">https://github.com/MrGilfy/luft/releases/tag/v0.3.0</url>
+      <description>
+        <p>After a mistake the review plays the better move on the board, and you can play it on against Stockfish.</p>
+        <p>Every opening lesson now also shows what to do when your opponent plays something else, and the coaches have hundreds of new lines.</p>
+        <p>The whole app is easier to read, with bigger boards in small windows, and moves are rated more fairly.</p>
+      </description>
+    </release>
     <release version="0.2.0" date="2026-12-18">
       <url type="details">https://github.com/MrGilfy/luft/releases/tag/v0.2.0</url>
       <description>

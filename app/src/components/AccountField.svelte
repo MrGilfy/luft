@@ -57,7 +57,7 @@
 <div class="account">
   <label class="site" for={inputId}>{site}</label>
   {#if linked}
-    <span class="state status-ok">{fmt(m.accounts.linked, { name: linked })}</span>
+    <span class="state">{fmt(m.accounts.linked, { name: linked })}</span>
     <button class="btn sm ghost" onclick={unlink}>{m.accounts.unlink}</button>
   {:else}
     <form onsubmit={link}>

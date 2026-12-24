@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ago, countdown, dayGroup, dayLabel, monthLabel, movePairs, playedDate, signed, timeControl } from "./format";
+import { ago, countdown, dayGroup, dayLabel, fileDate, headDay, monthLabel, movePairs, playedDate, signed, timeControl } from "./format";
 
 const tc = (base_s: number | null, increment_s: number | null, days_per_turn: number | null = null) =>
   timeControl({ base_s, increment_s, days_per_turn, time_control: null });
@@ -15,6 +15,13 @@ describe("format", () => {
     expect(tc(null, null, 3)).toBe("3 days");
     expect(timeControl({ base_s: null, increment_s: null, days_per_turn: null, time_control: null })).toBe("–");
     expect(timeControl({ base_s: null, increment_s: null, days_per_turn: null, time_control: "unlimited" })).toBe("Unlimited");
+  });
+
+  it("names a file's date only when there is one", () => {
+    expect(fileDate("Tue, 01 Dec 2026 12:55:29 GMT")).toBe("1 December 2026");
+    expect(fileDate(null)).toBeNull();
+    expect(fileDate("")).toBeNull();
+    expect(fileDate("no date")).toBeNull();
   });
 
   it("names days relative to today", () => {
@@ -59,4 +66,8 @@ describe("format", () => {
       { no: 13, white: "e5", black: null },
     ]);
   });
+});
+
+it("shortens the month in the review's head", () => {
+  expect(headDay(new Date(2026, 8, 28).getTime())).toMatch(/^28 Sept? 2026$/);
 });

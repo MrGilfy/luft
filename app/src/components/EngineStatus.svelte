@@ -48,8 +48,8 @@
     <p class="status muted">{m.engine.checking}</p>
   {:else if status.state === "ok"}
     <p class="status found">
-      <span class="name status-ok">{status.info.name}</span>
-      <span class="cat">{chosen ? m.engine.chosen : m.engine.auto}</span>
+      <span class="name">{status.info.name}</span>
+      <span class="how">{chosen ? m.engine.chosen : m.engine.auto}</span>
       {#if compact && !changing}<button class="btn sm ghost change" onclick={() => (changing = true)}>{m.engine.change}</button>{/if}
     </p>
     {#if !compact || changing}<p class="path"><FilePath path={status.info.path} /></p>{/if}
@@ -98,6 +98,10 @@
   }
   .name {
     font-weight: var(--weight-bold);
+  }
+  .how {
+    color: var(--muted);
+    font-weight: var(--weight-regular);
   }
   .change {
     margin-left: auto;

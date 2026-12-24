@@ -1,6 +1,6 @@
 <script lang="ts">
-  // The opening explorer below the lesson, on an opening's page and in the analysis board
-  // (docs/opening-explorer-plan.md): how often each move is played from `fen` by Lichess players
+  // The opening explorer below the lesson, on an opening's page and in the analysis board:
+  // how often each move is played from `fen` by Lichess players
   // of your band and time control, with White wins / draws / Black wins. The band is asked once;
   // where it has too few games all ratings are shown, with a note. Nothing while Play is open.
   import { onMount } from "svelte";
@@ -180,6 +180,6 @@
       {@const [before, after] = t.tooFew.split("{san}")}
       <p class="ex-note ex-missing">{before}<span class="san">{markMissing.san}</span>{fmt(after, { label: t[markMissing.label] })}</p>
     {/if}
-    <p class="ex-foot">{answer.note ? fmt(t.footNote, { month: month(answer.month), note: answer.note, games: short(answer.total) }) : fmt(t.foot, { month: month(answer.month), games: short(answer.total) })}</p>
+    <p class="ex-foot" title={answer.note ? fmt(t.footNote, { month: month(answer.month), note: answer.note, games: short(answer.total) }) : undefined}>{fmt(t.foot, { month: month(answer.month), games: short(answer.total) })}</p>
   {/if}
 </section>

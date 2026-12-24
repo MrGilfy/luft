@@ -5,6 +5,8 @@
 //!   no devtools; Tauri never touches them, so it injects nothing
 //! - nothing is read from the page; the navigation policy sees only target URLs (like an
 //!   address bar), and only host names are ever logged
+//! - when a page cannot be reached at all, the view is hidden and our own interface says so
+//!   (`unreachable`); nothing is put into the view
 //!
 //! One WebView per platform, each with its own data directory (separate sessions). Both stay
 //! alive once opened, so a running game survives switching; only the visible one is shown.
@@ -40,6 +42,12 @@ struct Slot {
     // Order matters: the view is dropped before its context.
     view: WebView,
     _context: WebContext,
+    /// The address that could not be reached (`unreachable`): the view is hidden and our own
+    /// interface says so instead. Only kept to try it again, never logged or stored.
+    unreachable: Option<String>,
+    /// A page has been shown in this view before (only then Linux has one to go back to).
+    #[cfg(target_os = "linux")]
+    opened: bool,
 }
 
 struct State {
@@ -149,7 +157,8 @@ fn apply(state: &State) {
         }
         let show = state.visible
             && state.bounds.is_some()
-            && state.active == Some(*platform);
+            && state.active == Some(*platform)
+            && slot.unreachable.is_none();
         let _ = slot.view.set_visible(show);
     }
 }
@@ -177,13 +186,16 @@ pub fn show(platform: Option<Platform>) {
         }
         apply(state);
         focus(state);
+        if let Some(platform) = platform {
+            tell_reachable(state, platform);
+        }
     });
 }
 
 /// Keyboard focus follows what is visible: the page while it is shown, otherwise our UI.
 fn focus(state: &State) {
     let shown = state.visible && state.bounds.is_some();
-    match state.active.filter(|_| shown).and_then(|p| state.slots.get(&p)) {
+    match state.active.filter(|_| shown).and_then(|p| state.slots.get(&p)).filter(|s| s.unreachable.is_none()) {
         Some(slot) => {
             let _ = slot.view.focus();
         }
@@ -251,7 +263,76 @@ fn with_active(f: impl FnOnce(Platform, &WebView)) {
     });
 }
 
+/// The page at `url` could not be reached at all: no network, no such address, no answer.
+/// Reported by the web view itself (`linux.rs`, `windows.rs`); the view is hidden and our own
+/// interface takes its place until a page loads.
+fn unreachable(platform: Platform, url: String) {
+    eprintln!("[play:{}] cannot reach {}", platform.id(), navigation::host_of(&url).unwrap_or("(no host)"));
+    with_state(|state| {
+        let Some(slot) = state.slots.get_mut(&platform) else { return };
+        slot.unreachable = Some(url);
+        reachable_changed(state, platform);
+    });
+}
+
+/// A page arrived in the view: it is shown again, if it was hidden.
+fn arrived(platform: Platform) {
+    with_state(|state| {
+        let Some(slot) = state.slots.get_mut(&platform) else { return };
+        #[cfg(target_os = "linux")]
+        {
+            slot.opened = true;
+        }
+        if slot.unreachable.take().is_some() {
+            reachable_changed(state, platform);
+        }
+    });
+}
+
+fn reachable_changed(state: &State, platform: Platform) {
+    apply(state);
+    // The keyboard moves only when this is what the user looks at.
+    if state.visible && state.active == Some(platform) {
+        focus(state);
+    }
+    tell_reachable(state, platform);
+}
+
+#[derive(Clone, Serialize)]
+struct ReachableEvent {
+    platform: Platform,
+    reachable: bool,
+}
+
+fn tell_reachable(state: &State, platform: Platform) {
+    if let Some(slot) = state.slots.get(&platform) {
+        let _ = state.app.emit("play-reachable", ReachableEvent { platform, reachable: slot.unreachable.is_none() });
+    }
+}
+
 pub fn go_back() {
+    // On Linux a page that could not be reached never replaced the one before it: going back
+    // only shows that one again. WebView2 puts its error page in between and goes back itself.
+    #[cfg(target_os = "linux")]
+    {
+        let mut shown_again = None;
+        with_state(|state| {
+            if let Some(platform) = state.active
+                && let Some(slot) = state.slots.get_mut(&platform)
+                && slot.unreachable.is_some()
+            {
+                shown_again = Some(platform);
+                if slot.opened {
+                    linux::stop(&slot.view);
+                    slot.unreachable = None;
+                }
+                reachable_changed(state, platform);
+            }
+        });
+        if shown_again.is_some() {
+            return;
+        }
+    }
     with_active(|_, view| {
         #[cfg(target_os = "linux")]
         linux::go_back(view);
@@ -260,9 +341,14 @@ pub fn go_back() {
     });
 }
 
+/// Loads the page again; one that could not be reached is tried again at its address.
 pub fn reload() {
-    with_active(|_, view| {
-        let _ = view.reload();
+    with_state(|state| {
+        let Some(slot) = state.active.and_then(|platform| state.slots.get(&platform)) else { return };
+        let _ = match &slot.unreachable {
+            Some(url) => slot.view.load_url(url),
+            None => slot.view.reload(),
+        };
     });
 }
 
@@ -354,7 +440,13 @@ fn build(state: &State, platform: Platform) -> Result<Slot, Box<dyn Error>> {
         started_at.elapsed().as_millis(),
         if lean_memory() { " (memory experiment: lean)" } else { "" }
     );
-    Ok(Slot { view, _context: context })
+    Ok(Slot {
+        view,
+        _context: context,
+        unreachable: None,
+        #[cfg(target_os = "linux")]
+        opened: false,
+    })
 }
 
 #[derive(Clone, Copy, Serialize)]

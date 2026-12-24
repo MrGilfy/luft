@@ -114,6 +114,17 @@ export function dayDate(ms: number): string {
   return new Date(ms).toLocaleDateString(LOCALE, { day: "numeric", month: "long", year: "numeric" });
 }
 
+/** The date of a downloaded file ("1 December 2026"), null when the server named none. */
+export function fileDate(date: string | null): string | null {
+  const ms = Date.parse(date ?? "");
+  return Number.isNaN(ms) ? null : dayDate(ms);
+}
+
+/** "1 Dec 2026" */
+export function headDay(ms: number): string {
+  return new Date(ms).toLocaleDateString(LOCALE, { day: "numeric", month: "short", year: "numeric" });
+}
+
 /** "1 Dec 26" (compact, for charts and lists of dates). */
 export function shortDate(ms: number): string {
   return new Date(ms).toLocaleDateString(LOCALE, { day: "numeric", month: "short", year: "2-digit" });

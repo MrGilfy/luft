@@ -9,6 +9,9 @@ use crate::Platform;
 #[cfg(not(windows))]
 const APP_NAME: &str = "Luft";
 
+/// Added to the directory names by a development build.
+const DEV: &str = "-dev";
+
 /// The app id (`tauri.conf.json`). On Windows the folders carry it, because those are the ones
 /// the uninstaller clears when "Delete application data" is ticked.
 #[cfg(windows)]
@@ -24,9 +27,20 @@ impl AppPaths {
     /// Resolves the directories for the current user: XDG on Linux (`~/.config/luft`,
     /// `~/.local/share/luft`), `%APPDATA%\io.github.mrgilfy.luft` and
     /// `%LOCALAPPDATA%\io.github.mrgilfy.luft` on Windows.
-    #[cfg(not(windows))]
     pub fn discover() -> Option<Self> {
-        let dirs = directories::ProjectDirs::from("io.github", "MrGilfy", APP_NAME)?;
+        Self::named("")
+    }
+
+    /// The directories of a development build: the same places under a name of their own
+    /// (`luft-dev`). It may bring a newer database than the installed app can open, so it never
+    /// touches that app's games, settings or logins.
+    pub fn discover_dev() -> Option<Self> {
+        Self::named(DEV)
+    }
+
+    #[cfg(not(windows))]
+    fn named(suffix: &str) -> Option<Self> {
+        let dirs = directories::ProjectDirs::from("io.github", "MrGilfy", &format!("{APP_NAME}{suffix}"))?;
         Some(Self {
             config_dir: dirs.config_dir().to_path_buf(),
             data_dir: dirs.data_local_dir().to_path_buf(),
@@ -34,11 +48,12 @@ impl AppPaths {
     }
 
     #[cfg(windows)]
-    pub fn discover() -> Option<Self> {
+    fn named(suffix: &str) -> Option<Self> {
         let dirs = directories::BaseDirs::new()?;
+        let name = format!("{APP_ID}{suffix}");
         Some(Self {
-            config_dir: dirs.config_dir().join(APP_ID),
-            data_dir: dirs.data_local_dir().join(APP_ID),
+            config_dir: dirs.config_dir().join(&name),
+            data_dir: dirs.data_local_dir().join(&name),
         })
     }
 
@@ -144,6 +159,23 @@ mod tests {
             paths.webview_data_dir(Platform::Lichess)
         );
         assert_eq!(paths.settings_file(), PathBuf::from("/c/settings.toml"));
+    }
+
+    #[test]
+    fn a_development_build_shares_nothing_with_the_installed_app() {
+        let (app, dev) = (AppPaths::discover().expect("home directory"), AppPaths::discover_dev().expect("home directory"));
+        for (a, d) in [
+            (app.config_dir(), dev.config_dir()),
+            (app.data_dir(), dev.data_dir()),
+            (&app.settings_file(), &dev.settings_file()),
+            (&app.database_file(), &dev.database_file()),
+            (&app.webview_data_dir(Platform::Lichess), &dev.webview_data_dir(Platform::Lichess)),
+        ] {
+            assert_ne!(a, d);
+            assert!(!d.starts_with(a) && !a.starts_with(d), "{a:?} {d:?}");
+        }
+        assert!(dev.data_dir().to_string_lossy().ends_with("luft-dev"), "{:?}", dev.data_dir());
+        assert!(dev.config_dir().to_string_lossy().ends_with("luft-dev"), "{:?}", dev.config_dir());
     }
 
     #[cfg(target_os = "linux")]

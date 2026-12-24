@@ -119,6 +119,7 @@ mod tests {
             is_key_moment: false,
             accuracy: 100.0,
             phase: Phase::Opening,
+            contradicted: false,
         };
         let review = Review {
             moves: vec![mv(1, MoveClass::Best), mv(2, MoveClass::Best), mv(3, MoveClass::Best), mv(4, MoveClass::Best), mv(5, MoveClass::Blunder)],

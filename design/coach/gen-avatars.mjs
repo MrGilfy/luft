@@ -3,7 +3,7 @@
 // Needs @dicebear/core and @dicebear/collection (9.x), installed anywhere outside the repo:
 //   npm i --prefix /tmp/dice @dicebear/core @dicebear/collection
 //   NODE_PATH=/tmp/dice/node_modules node design/coach/gen-avatars.mjs
-// Writes avatars/burl.svg and avatars/mila.svg next to this file (the app's copies are in
+// Writes burl.svg and mila.svg into the folder avatars next to this file (the app's copies are in
 // app/public/coaches/). Only parts and colors are chosen, nothing is drawn:
 // the beard, black in Open Peeps, is filled with the hair's gray and keeps its outline as a
 // stroke of the same path (colors and positions may change, nothing added).
@@ -42,7 +42,7 @@ console.log("burl", svg.length);
 /** Luft's dove blue (the branding's hue, darker so it holds on the light square). */
 const DOVE = "6f93ad";
 
-/** Mila as chosen (owner, 2026-12-17, figure 1 of design/coach-beginner/): the bun with a ribbon
+/** Mila as chosen: the bun with a ribbon
  *  and a top in dove blue, the "smile" face; younger than Burl and without his glasses. */
 const MILA = { head: ["bun"], face: ["smile"], skinColor: ["edb98a"], clothingColor: [DOVE], headContrastColor: [DOVE], facialHairProbability: 0, accessoriesProbability: 0, maskProbability: 0 };
 

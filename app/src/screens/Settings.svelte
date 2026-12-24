@@ -103,6 +103,7 @@
     entry("analysis", "processes", m.engine.processes, m.engine.processesHint),
     entry("analysis", "limits", m.analysisSettings.limits, m.analysisSettings.limitsHint),
     entry("review", "voice-label", m.coaches.coach, m.coaches.coachHint, `${m.coaches.burl.name} ${m.coaches.mila.name} ${m.coaches.none.name}`),
+    entry("review", "best-move", m.coaches.bestMove.label, m.coaches.bestMove.hint, m.coaches.bestMove.click, m.coaches.bestMove.now),
     entry("puzzles", "repeat-own", m.puzzleSettings.repeatOwn, m.puzzleSettings.repeatOwnHint),
     entry("puzzles", "lichess-puzzles", m.lichessDb.title, m.lichessDb.intro),
     entry("openings", "play-on", m.openingSettings.playOn, m.openingSettings.playOnHint),
@@ -118,6 +119,7 @@
     entry("sound", "sound-on", m.settings.soundOn, m.settings.soundHint),
     entry("sound", "volume", m.settings.volume),
     entry("sound", "sound-test-label", m.settings.soundTest),
+    entry("sound", "no-sound", m.settings.noSound, m.settings.noSoundHelp),
     entry("data", "update-check", m.update.check, m.update.checkHint),
     entry("data", "data-dirs", m.about.title, m.about.local, m.about.configDir, m.about.dataDir, m.about.version),
   ];
@@ -322,6 +324,10 @@
         <span id="voice-label">{m.coaches.coach}<span class="sub">{m.coaches.coachHint}</span></span>
       </div>
       <CoachChoice labelledby="voice-label" />
+      <div class="row choice-row after-cards">
+        <span id="best-move">{m.coaches.bestMove.label}<span class="sub">{m.coaches.bestMove.hint}</span></span>
+        <Choice label={m.coaches.bestMove.label} options={(["click", "now"] as const).map((v) => ({ value: v, label: m.coaches.bestMove[v] }))} value={settings.value.review.best_move ?? "click"} onchange={(v) => settings.update((s) => (s.review.best_move = v))} />
+      </div>
 
       {:else if section === "puzzles"}
       <div class="row">
@@ -420,7 +426,6 @@
           onchange={(e) => settings.update((s) => (s.ui.keyboard_hints = e.currentTarget.checked))}
         />
       </div>
-      <p class="later">{m.settings.moreLater}</p>
 
       {:else if section === "sound"}
 
@@ -455,10 +460,11 @@
         <span id="sound-test-label">{m.settings.soundTest}</span>
         <div class="sound-list" role="group" aria-labelledby="sound-test-label">
           {#each SOUNDS as id (id)}
-            <button class="btn md" onclick={() => sounds.play(id, true)}>{m.settings.sounds[id]}</button>
+            <button class="btn sm" onclick={() => sounds.play(id, true)}>{m.settings.sounds[id]}</button>
           {/each}
         </div>
       </div>
+      <div class="row" id="no-sound"><span>{m.settings.noSound}<span class="sub">{m.settings.noSoundHelp}</span></span></div>
 
       {:else if section === "data"}
       <p class="intro">{m.about.local}</p>
@@ -516,8 +522,7 @@
     min-height: 0;
   }
   h1 {
-    font: var(--weight-semibold) var(--text-2xl) / var(--leading-tight) var(--font-display);
-    letter-spacing: var(--tracking-display);
+    font: var(--weight-semibold) var(--text-2xl) / var(--leading-tight) var(--font-ui);
     padding: 0 var(--space-3);
   }
   .st-search {
@@ -555,7 +560,6 @@
   .st-cats button[aria-current="true"] {
     background: var(--accent-soft);
     color: var(--text);
-    box-shadow: inset 3px 0 0 var(--accent-text);
   }
   .st-cats button:focus-visible,
   .st-results button:focus-visible {
@@ -578,23 +582,24 @@
     font-size: var(--text-md);
   }
   /* The right pane scrolls as a whole, so its scrollbar sits at the window's right edge; the
-     content is centered at a readable width. */
+     content stands at the left at a readable width, beside the categories. */
   .st-scroll {
     overflow-y: auto;
     min-height: 0;
   }
   .st-body {
-    max-width: 760px;
-    margin: 0 auto;
+    max-width: calc(720px + 2 * var(--space-8));
+    margin: 0;
     padding: var(--space-8) var(--space-8) var(--space-12);
   }
   .st-title {
-    font: var(--weight-semibold) var(--text-2xl) / var(--leading-tight) var(--font-display);
-    letter-spacing: var(--tracking-display);
+    font: var(--weight-semibold) var(--text-2xl) / var(--leading-tight) var(--font-ui);
     margin-bottom: var(--space-3);
   }
   .st-sub {
-    margin: var(--space-10) 0 var(--space-3);
+    font: var(--weight-semibold) var(--text-lg) / var(--leading-tight) var(--font-ui);
+    color: var(--text);
+    margin: var(--space-10) 0 var(--space-2);
   }
   :global(.st-flash) {
     animation: st-flash 1.4s var(--ease-out);
@@ -647,7 +652,7 @@
     padding: var(--space-2) 0;
     border-bottom: 1px solid var(--line);
   }
-  /* A choice as in the other choice rows (owner, 2026-12-18): the label (and its hint) in a column
+  /* A choice as in the other choice rows: the label (and its hint) in a column
      on the left, the options over the rest of the width, label and option text on one baseline. */
   .row.choice-row {
     display: grid;
@@ -655,18 +660,30 @@
     align-items: baseline;
     column-gap: var(--space-6);
   }
-  /* An on/off row (owner, 2026-12-18): the label and its hint on the left, the box on the right
-     on the height of the title's line (1lh: the row's line height), never below a long hint. */
+  /* With a hint: the words over the whole width, the choice below them. */
+  .row.choice-row:has(.sub) {
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--space-3) 0;
+    row-gap: var(--space-2);
+  }
+  /* A row below the coach's cards keeps the space the cards keep from the heading. */
+  .row.after-cards {
+    margin-top: var(--space-4);
+    border-top: 1px solid var(--line);
+  }
+  /* An on/off row: the box before its label, on the height of the title's line (1lh: the row's
+     line height), never below a long hint. */
   .row:has(> input[type="checkbox"]) {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr);
     align-items: start;
-    column-gap: var(--space-6);
+    column-gap: var(--space-3);
   }
   .row:has(> input[type="checkbox"]) > input {
     font: inherit;
     line-height: inherit;
     margin-top: calc((1lh - 18px) / 2);
+    order: -1;
   }
   .range {
     display: flex;
@@ -684,9 +701,8 @@
   .sound-list {
     display: flex;
     flex-wrap: wrap;
-    justify-content: flex-end;
     gap: var(--space-2);
-    flex: 1;
+    flex-basis: 100%;
   }
   .vol {
     min-width: 3.5em;
@@ -738,9 +754,5 @@
   .error {
     color: var(--status-error);
     margin-top: var(--space-4);
-  }
-  .later {
-    color: var(--muted);
-    margin-top: var(--space-6);
   }
 </style>

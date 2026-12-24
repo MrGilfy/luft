@@ -294,7 +294,7 @@ fn analysis_queue_cache_and_results() {
     let review = Review {
         moves: vec![MoveReview {
             ply: 1, color: Side::White, best_uci: Some("e2e4".into()), ep_before: 0.5, ep_after: 0.5, ep_loss: 0.0,
-            class: MoveClass::Best, is_only_move: false, is_key_moment: false, accuracy: 100.0, phase: Phase::Opening,
+            class: MoveClass::Best, is_only_move: false, is_key_moment: false, accuracy: 100.0, phase: Phase::Opening, contradicted: false,
         }],
         players: vec![
             PlayerReview { color: Side::White, accuracy: Some(91.5), accuracy_opening: Some(95.0), accuracy_middlegame: None, accuracy_endgame: None },
@@ -390,7 +390,7 @@ fn insights_read_the_users_side_and_selections_and_ask_for_analysis() {
     let review = Review {
         moves: vec![MoveReview {
             ply: 1, color: Side::White, best_uci: None, ep_before: 0.6, ep_after: 0.55, ep_loss: 0.05,
-            class: MoveClass::Best, is_only_move: false, is_key_moment: false, accuracy: 100.0, phase: Phase::Opening,
+            class: MoveClass::Best, is_only_move: false, is_key_moment: false, accuracy: 100.0, phase: Phase::Opening, contradicted: false,
         }],
         players: vec![
             PlayerReview { color: Side::White, accuracy: Some(88.0), accuracy_opening: Some(95.0), accuracy_middlegame: None, accuracy_endgame: None },
@@ -415,7 +415,7 @@ fn insights_read_the_users_side_and_selections_and_ask_for_analysis() {
     // "Analyze the rest": the games without a current result are taken even with the setting off,
     // and Stop drops them again.
     assert_eq!(store.next_to_analyse(None, true).unwrap(), None);
-    assert_eq!(store.unanalyzed_plies(&humans).unwrap(), 4, "the mate game is left");
+    assert_eq!(store.unanalyzed(&humans).unwrap(), (4, false), "the mate game is left");
     assert_eq!(store.request_analysis(&humans).unwrap(), 1, "the analyzed game and the computer game stay out");
     assert_eq!(store.analysis_backlog_plies(None, true).unwrap(), 4);
     assert_eq!(store.request_analysis(&humans).unwrap(), 0, "asked once");
@@ -426,6 +426,104 @@ fn insights_read_the_users_side_and_selections_and_ask_for_analysis() {
     assert_eq!(store.next_to_analyse(None, true).unwrap(), None);
     // 1 ms for the 8 half-moves of the first analysis of that game.
     assert_eq!(store.ms_per_ply().unwrap(), Some(0.125));
+}
+
+/// An update with a new rating model: the newest 20 games analyzed before are rated again in the
+/// background, the others when asked for; nothing by itself with the automatic analysis off.
+#[test]
+fn a_new_model_rates_the_newest_games_again_and_the_rest_on_request() {
+    use luft_core::review::{PlayerReview, Review};
+    use luft_core::settings::AutoAnalyze;
+    use luft_store::{AnalysisKey, EngineConfig};
+
+    let review = Review {
+        moves: vec![],
+        players: vec![PlayerReview { color: Side::White, accuracy: Some(80.0), accuracy_opening: None, accuracy_middlegame: None, accuracy_endgame: None }],
+        middlegame_ply: None,
+        endgame_ply: None,
+    };
+    let file = std::env::temp_dir().join(format!("luft-test-update-{}.sqlite", std::process::id()));
+    let _ = std::fs::remove_file(&file);
+    let everything = GameFilter::default();
+    // 30 analyzed games (played at 1000 to 30000) and the newest two never analyzed.
+    let setup = |store: &mut Store| {
+        let games = (1..=32i64).map(|i| game(&format!("live/{i}"), Side::White, GameResult::WhiteWins, 1000 * i, ITALIAN)).collect();
+        insert(store, games, ImportedVia::Api);
+        let config = store.engine_config_id(&EngineConfig { engine_name: "SF".into(), engine_version: "SF".into(), nodes: 1, multipv: 1, hash_mb: 16 }).unwrap();
+        let old = AnalysisKey { config, model_version: 6, thresholds: "t".into() };
+        store.set_analysis_key(&old, AutoAnalyze::New).unwrap();
+        for row in store.list_games(&GameFilter::default(), None, 100).unwrap().rows.iter().filter(|r| r.played_at <= 30_000) {
+            let a = store.begin_analysis(row.id, 1000).unwrap();
+            store.save_review(a, &[], &review, 1800).unwrap();
+        }
+        assert_eq!(store.next_to_analyse(None, true).unwrap(), None);
+        AnalysisKey { model_version: 10, ..old }
+    };
+    let played = |store: &Store, id: i64| store.game_detail(id).unwrap().unwrap().game.played_at;
+
+    // Off: nothing by itself, also after a restart, but on request.
+    let mut off = Store::open_in_memory().unwrap();
+    let new = setup(&mut off);
+    off.set_analysis_key(&new, AutoAnalyze::Off).unwrap();
+    assert_eq!(off.analysis_backlog(None, true).unwrap(), 0);
+    let left = off.outdated_games(&everything).unwrap();
+    assert_eq!((left.games, left.waiting), (30, 0));
+    assert_eq!(left.ms, Some(30.0 * 800.0 * 0.4), "a share of a first analysis until games were rated again");
+    assert_eq!(off.request_update(&everything).unwrap(), 30);
+    assert_eq!((off.analysis_backlog(None, true).unwrap(), off.outdated_games(&everything).unwrap().waiting), (30, 30));
+    assert_eq!(off.request_update(&everything).unwrap(), 0, "asked once");
+
+    // Everything: all of them, as before, the never analyzed ones first.
+    let mut all = Store::open_in_memory().unwrap();
+    let new = setup(&mut all);
+    all.set_analysis_key(&new, AutoAnalyze::All).unwrap();
+    assert!(all.unanalyzed(&everything).unwrap().1, "nothing to ask for");
+    assert_eq!(all.analysis_backlog(None, true).unwrap(), 32);
+    assert_eq!(played(&all, all.next_to_analyse(None, true).unwrap().unwrap()), 32_000);
+
+    // New games only: the newest 20 of the analyzed ones, newest first; the never analyzed two wait.
+    let mut store = Store::open(&file).unwrap();
+    let new = setup(&mut store);
+    store.set_analysis_key(&new, AutoAnalyze::New).unwrap();
+    assert_eq!(store.analysis_backlog(None, true).unwrap(), 20);
+    let mut order = Vec::new();
+    for _ in 0..3 {
+        let id = store.next_to_analyse(None, true).unwrap().unwrap();
+        order.push(played(&store, id));
+        let a = store.begin_analysis(id, 5000).unwrap();
+        store.save_review(a, &[], &review, 5080).unwrap();
+    }
+    assert_eq!(order, [30_000, 29_000, 28_000]);
+    assert_eq!(store.outdated_games(&everything).unwrap().ms, Some(27.0 * 80.0), "measured by now");
+
+    // Quit in the middle of the fourth: it is taken again after the restart, nothing is added.
+    let fourth = store.next_to_analyse(None, true).unwrap().unwrap();
+    store.begin_analysis(fourth, 6000).unwrap();
+    drop(store);
+    let mut store = Store::open(&file).unwrap();
+    store.reset_interrupted().unwrap();
+    store.set_analysis_key(&new, AutoAnalyze::New).unwrap();
+    assert_eq!(store.next_to_analyse(None, true).unwrap(), Some(fourth));
+    assert_eq!(store.analysis_backlog(None, true).unwrap(), 17);
+
+    // Insights: 3 rated, 27 with the earlier rating, of which 17 wait; "Analyze the rest" takes
+    // only the two never analyzed, "Update all" the others, and a new game goes before them.
+    let left = store.outdated_games(&everything).unwrap();
+    assert_eq!((left.games, left.waiting), (27, 17));
+    assert_eq!(store.request_analysis(&everything).unwrap(), 2);
+    assert_eq!(store.request_update(&everything).unwrap(), 27);
+    assert_eq!(store.analysis_backlog(None, true).unwrap(), 29);
+    store.clear_new_game_flags().unwrap();
+    assert_eq!(store.request_update(&everything).unwrap(), 27, "after Stop it can be asked for again");
+    store.insert_games(&[prepared(game("live/40", Side::White, GameResult::WhiteWins, 40_000, ITALIAN))], ImportedVia::Api, None, 77, None).unwrap();
+    store.flag_new_games(77, 20).unwrap();
+    assert_eq!(played(&store, store.next_to_analyse(None, true).unwrap().unwrap()), 40_000);
+
+    // Other settings make results outdated too, but start nothing by themselves.
+    store.clear_new_game_flags().unwrap();
+    store.set_analysis_key(&AnalysisKey { thresholds: "t2".into(), ..new.clone() }, AutoAnalyze::New).unwrap();
+    assert_eq!(store.analysis_backlog(None, true).unwrap(), 0);
+    let _ = std::fs::remove_file(&file);
 }
 
 #[test]

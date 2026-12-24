@@ -132,14 +132,13 @@
       {/each}
     </p>
     <div class="actions">
-      <button class="btn sm" onclick={() => review.backToMainline()}>{m.review.backToGame}</button>
+      <button class="btn sm" onclick={() => review.backToGame()}>{m.review.backToGame}</button>
       <button class="btn sm ghost" onclick={() => review.deleteVariation()}>{m.review.deleteVariation}</button>
     </div>
   </div>
 {/if}
 
 <div class="an-moves">
-  <div class="section-head"><span class="label">{m.review.moves}</span><span class="meta"><span class="ev">{m.review.movesMetaEval}</span><span class="t">{m.review.movesMetaTime}</span></span></div>
   <div class="an-scroll" use:scrollEdge>
   <table class="move-table" bind:this={table} use:fitTable>
     <thead>

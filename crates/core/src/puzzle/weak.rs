@@ -108,6 +108,7 @@ mod tests {
             is_key_moment: false,
             accuracy: 50.0,
             phase: Phase::Middlegame,
+            contradicted: false,
         }
     }
 

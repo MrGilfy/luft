@@ -30,9 +30,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 h1, h2, h3, p { margin: 0; }
 :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
-/* Chess notation is never set in capitals ("3.Bc4", not "3.BC4"), also inside an uppercase label
-   (owner, 2026-12-18): every move in the interface sits in a `.san`. */
-.san { text-transform: none; letter-spacing: normal; }
 
 /* ---------- App shell ---------- */
 .app { display: grid; grid-template-columns: var(--nav-width) minmax(0, 1fr); height: 100vh; }
@@ -40,7 +37,7 @@ h1, h2, h3, p { margin: 0; }
 /* Play with the sidebar hidden or in full screen: the main area alone (two classes, so it also
    wins over the icon rail's column below). */
 .app.bare { grid-template-columns: minmax(0, 1fr); }
-/* Play: the sidebar and the play bar are one frame around the page (owner, 2026-12-18): no line
+/* Play: the sidebar and the play bar are one frame around the page: no line
    between them; one line stays where the frame meets the page, under the bar and beside the page
    (drawn outside the page's area, which the native page covers). */
 .app.playing .nav { border-right-color: transparent; }
@@ -56,7 +53,7 @@ h1, h2, h3, p { margin: 0; }
 .brand {
   display: flex; align-items: center; gap: 10px;
   padding: 0 var(--space-2) var(--space-5);
-  font: var(--weight-semibold) 1.333rem / 1 var(--font-display);
+  font: var(--weight-semibold) 1.333rem / 1 var(--font-brand);
   letter-spacing: -0.01em;
 }
 .nav-item {
@@ -162,12 +159,12 @@ h1, h2, h3, p { margin: 0; }
 /* Keyboard hint inside a button: present, but quiet. Hidden when the setting is off. */
 .kbd {
   font: var(--weight-semibold) var(--text-2xs) / 1 var(--font-ui);
-  color: var(--faint);
+  color: var(--muted);
   padding: 2px 5px; border-radius: var(--radius-xs);
   border: 1px solid var(--line);
   letter-spacing: 0.02em;
 }
-.btn.primary .kbd { color: rgb(29 20 7 / 0.55); border-color: rgb(29 20 7 / 0.2); }
+.btn.primary .kbd { color: rgb(29 20 7 / 0.82); border-color: rgb(29 20 7 / 0.4); }
 .btn.icon .kbd { display: none; } /* icon buttons show the shortcut in their tooltip */
 :root[data-kbd-hints="off"] .kbd { display: none; }
 
@@ -246,21 +243,39 @@ input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible { outlin
 /* ---------- Panel and sections ---------- */
 .panel { background: var(--surface); border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
 .panel-head { padding: var(--space-6) var(--space-6) var(--space-4); border-bottom: 1px solid var(--line); }
-.panel-head h1 { font: var(--weight-semibold) var(--text-2xl) / var(--leading-tight) var(--font-display); letter-spacing: var(--tracking-display); }
+.panel-head h1 { font: var(--weight-semibold) var(--text-2xl) / var(--leading-tight) var(--font-ui); }
 .panel-body { flex: 1; min-height: 0; overflow-y: auto; }
 .panel-foot { padding: var(--space-4) var(--space-6); border-top: 1px solid var(--line); display: flex; gap: var(--space-2); }
 .meta { color: var(--muted); font-size: var(--text-md); margin-top: 6px; }
 .section { padding: var(--space-5) var(--space-6); border-bottom: 1px solid var(--line); }
 .section-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-3); }
-.label { font-size: var(--text-xs); font-weight: var(--weight-bold); letter-spacing: var(--tracking-caps); text-transform: uppercase; color: var(--faint); }
+.label { font-size: var(--text-xs); font-weight: var(--weight-bold); color: var(--faint); }
 
 /* ---------- Stage (board area) ---------- */
 .screen { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) var(--panel-width); }
 .stage { display: flex; align-items: center; justify-content: center; padding: var(--space-5) var(--space-8); min-width: 0; }
-.board-col { width: min(100%, calc(100vh - 190px)); display: flex; flex-direction: column; gap: 10px; }
+/* As wide as the board and what stands beside it (`--beside`: the eval bar and its gap). The board
+   gets what the window leaves, rounded down to a multiple of `--board-step`; names, clocks, eval
+   bar and board all end on the same edges. What the rounding takes off the room itself goes to
+   the right and below as margin: so the centered column moves in whole steps with the board, never
+   to and fro while the window is resized. The fraction makes a room of exactly some steps count
+   as such in all three places, whatever the browser's precision. */
+.board-col {
+  --beside: calc(var(--evalbar-width) + 10px);
+  --above: 190px;
+  --wide: calc(100% - var(--beside));
+  --high: calc(100vh - var(--above));
+  width: calc(round(down, min(var(--wide), var(--high)) + 0.05px, var(--board-step)) + var(--beside));
+  margin-right: calc(var(--wide) - round(down, var(--wide) + 0.05px, var(--board-step)));
+  margin-bottom: calc(var(--high) - round(down, var(--high) + 0.05px, var(--board-step)));
+  display: flex; flex-direction: column; gap: 10px;
+}
 .board-row { display: grid; grid-template-columns: var(--evalbar-width) 1fr; gap: 10px; }
 .board-row.no-eval { grid-template-columns: 1fr; }
 .board-row .evalbar { height: 100%; box-shadow: inset 0 0 0 1px var(--line); }
+/* Moves that were not played in the game (a line, a variation): a ring in the accent around the
+   board, with the "Variation" tag in the panel. */
+.board-row.variation .board-wrap { outline: 3px solid var(--accent); outline-offset: 2px; }
 .indent { padding-left: calc(var(--evalbar-width) + 10px); }
 
 /* Board coordinates use dedicated tokens for legibility. */
@@ -301,7 +316,7 @@ input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible { outlin
 
 /* ---------- Explanation ---------- */
 .explain-head { display: flex; align-items: center; gap: var(--space-3); margin-bottom: 10px; }
-.explain-head h3 { font: var(--weight-semibold) var(--text-xl) / var(--leading-snug) var(--font-display); }
+.explain-head h3 { font: var(--weight-semibold) var(--text-xl) / var(--leading-snug) var(--font-ui); }
 .eval-delta {
   margin-left: auto; white-space: nowrap;
   font: var(--weight-bold) var(--text-md) / 1 var(--font-num); font-variant-numeric: tabular-nums;
@@ -348,8 +363,8 @@ input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible { outlin
 
 .move-table { width: 100%; border-collapse: collapse; font-size: var(--text-md); }
 .move-table th {
-  font-size: var(--text-xs); font-weight: var(--weight-bold); letter-spacing: var(--tracking-caps);
-  text-transform: uppercase; color: var(--faint); text-align: right; padding: 0 4px 6px;
+  font-size: var(--text-xs); font-weight: var(--weight-bold);
+  color: var(--faint); text-align: right; padding: 0 4px 6px;
 }
 /* The White and Black heads start where the moves' text does (the cell's and the button's padding). */
 .move-table th.l { text-align: left; padding-left: 12px; }
@@ -374,38 +389,41 @@ input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible { outlin
 .toggle[aria-pressed="true"] { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 45%, transparent); color: var(--text); }
 
 /* ---------- Puzzles ---------- */
-.prompt { font: var(--weight-semibold) var(--text-3xl) / var(--leading-tight) var(--font-display); letter-spacing: -0.02em; display: flex; align-items: center; gap: var(--space-3); }
+.prompt { font: var(--weight-semibold) var(--text-2xl) / var(--leading-tight) var(--font-ui); letter-spacing: -0.02em; display: flex; align-items: center; gap: var(--space-3); }
 .prompt-sub { color: var(--muted); font-size: 1.133rem; margin-top: 6px; }
 .facts-list { display: grid; grid-template-columns: auto 1fr; gap: 6px 18px; font-size: var(--text-md); margin: 0; }
 .facts-list dt { color: var(--muted); }
 .facts-list dd { margin: 0; font-weight: var(--weight-semibold); }
 .history { display: flex; gap: 6px; margin-top: 14px; }
 .history span { flex: 1; height: 34px; border-radius: 5px; display: grid; place-items: center; font-size: var(--text-xs); font-weight: var(--weight-heavy); font-variant-numeric: tabular-nums; }
-.history .solved { background: color-mix(in srgb, var(--c-best) 16%, transparent); color: var(--c-best-text); }
-.history .failed { background: color-mix(in srgb, var(--c-blunder) 16%, transparent); color: var(--c-blunder-text); }
+.history .solved { background: color-mix(in srgb, var(--c-best) var(--tile-tint), transparent); color: var(--c-best-text); }
+.history .failed { background: color-mix(in srgb, var(--c-blunder) var(--tile-tint), transparent); color: var(--c-blunder-text); }
 .history .now { box-shadow: inset 0 0 0 2px var(--accent-text); color: var(--accent-text); }
 .split-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 
 /* ---------- Play ---------- */
 .play { height: 100%; display: flex; flex-direction: column; }
-/* One height and one look for everything in the bar (owner, 2026-12-18): the platform choice
+/* One height and one look for everything in the bar: the platform choice
    and the icon buttons are --control-sm high, without frames; the chosen platform and a button
    that is on (sidebar hidden, full screen) on the accent's soft surface, hover on the raised one. */
-.play-bar { display: flex; align-items: center; gap: var(--space-2); padding: 10px 22px; border-bottom: 1px solid var(--line); background: var(--surface); }
+.play-bar { display: flex; align-items: center; gap: var(--space-2); padding: 5px var(--space-4); border-bottom: 1px solid var(--line); background: var(--surface); }
 .play-bar .opts { margin-right: var(--space-3); }
 .play-bar .opts button { height: var(--control-sm); }
 .play-bar .play-btn { color: var(--muted); }
 .play-bar .play-btn:hover { color: var(--text); background: var(--raised); border-color: transparent; }
 .play-bar .play-btn[aria-pressed="true"] { background: var(--accent-soft); color: var(--text); }
-.play-bar .hint { margin-left: auto; color: var(--faint); font-size: var(--text-sm); }
+.play-bar .hint { margin-left: auto; color: var(--muted); font-size: var(--text-sm); }
 .play-bar .hint .link-btn { font-size: var(--text-sm); margin-left: var(--space-1); }
 /* Before the play bar's own buttons (sidebar, full screen) at its right end. */
 .embed {
   flex: 1; position: relative; display: grid; place-items: center; text-align: center;
   background: repeating-linear-gradient(135deg, var(--embed-stripe) 0 14px, transparent 14px 28px), var(--embed-bg);
 }
+/* The page cannot be reached: the native page is hidden, our own words stand here. */
+.embed.off { background: var(--bg); padding: var(--space-6); }
+.embed .page-empty { margin: 0 auto; }
 .embed .ph { max-width: 460px; color: var(--faint); }
-.embed .ph strong { display: block; font: var(--weight-semibold) 1.733rem / 1.2 var(--font-display); color: var(--muted); margin-bottom: 10px; }
+.embed .ph strong { display: block; font: var(--weight-semibold) 1.733rem / 1.2 var(--font-ui); color: var(--muted); margin-bottom: 10px; }
 .embed .ph code { font-family: var(--font-mono); font-size: var(--text-sm); color: var(--muted); }
 .embed-edge { position: absolute; inset: 10px; border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); pointer-events: none; }
 
@@ -424,7 +442,7 @@ input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible { outlin
   display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-4);
   padding: var(--space-6) var(--space-8) var(--space-4);
 }
-.games-head h1 { font: var(--weight-semibold) var(--text-2xl) / var(--leading-tight) var(--font-display); letter-spacing: var(--tracking-display); }
+.games-head h1 { font: var(--weight-semibold) var(--text-2xl) / var(--leading-tight) var(--font-ui); }
 .summary { color: var(--muted); font-size: var(--text-md); margin-top: 6px; font-variant-numeric: tabular-nums; }
 .summary b { color: var(--text); font-weight: var(--weight-bold); }
 .summary.kvs { gap: var(--space-1) var(--space-4); }
@@ -454,8 +472,12 @@ input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible { outlin
   background-position: right 17px top 50%, right 12px top 50%;
   background-size: 5px 5px; background-repeat: no-repeat;
 }
-.link-btn { border: 0; background: none; padding: 0; color: var(--accent-text); font-weight: var(--weight-bold); font-size: var(--text-md); }
-.link-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
+/* A link in a text: underlined, not in the accent, which is for the main action and what is chosen. */
+.link-btn { color: var(--text-2); font-weight: var(--weight-semibold); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
+.link-btn { border: 0; background: none; padding: 0; font-size: var(--text-md); }
+.link-btn:hover { color: var(--text); text-decoration-color: currentColor; }
+/* A way back ("← Summary"): its arrow says what it is. */
+.link-btn.quiet { text-decoration: none; }
 
 /* ---------- Game table ---------- */
 .table-wrap { flex: 1; min-height: 0; overflow-y: auto; }
@@ -468,8 +490,8 @@ input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible { outlin
 .game-table col.c-src { width: calc(var(--space-8) + 80px); }
 .game-table thead th {
   position: sticky; top: 0; z-index: 1; background: var(--bg);
-  font-size: var(--text-xs); font-weight: var(--weight-bold); letter-spacing: var(--tracking-caps);
-  text-transform: uppercase; color: var(--faint); text-align: left;
+  font-size: var(--text-xs); font-weight: var(--weight-bold);
+  color: var(--faint); text-align: left;
   padding: 10px var(--space-3) 8px; border-bottom: 1px solid var(--line); white-space: nowrap;
 }
 .game-table th:first-child, .game-table td:first-child { padding-left: var(--space-8); }
@@ -489,7 +511,7 @@ input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible { outlin
 /* Day separators: date left, count right. Replace a date column. */
 .game-table tr.day td {
   height: 34px; padding-top: 10px; vertical-align: bottom; border-bottom: 1px solid var(--line);
-  font-size: var(--text-xs); font-weight: var(--weight-bold); letter-spacing: var(--tracking-caps); text-transform: uppercase; color: var(--faint);
+  font-size: var(--text-xs); font-weight: var(--weight-bold); color: var(--faint);
 }
 .game-table tr.day .count { float: right; letter-spacing: 0; text-transform: none; font-weight: var(--weight-semibold); }
 
@@ -551,7 +573,6 @@ input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible { outlin
 .sync-item.error .state-dot { border-radius: 1px; background: var(--status-error); }
 .sync-item.error .msg { color: var(--status-error); }
 /* The drop hint is the least important item: it gives way first when space runs out. */
-.statusbar .hint { margin-left: auto; color: var(--faint); white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; flex-shrink: 100; }
 @keyframes pulse { from { opacity: 1; } to { opacity: 0.35; } }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .sync-item.busy .state-dot { animation: none; } }
@@ -561,8 +582,13 @@ input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible { outlin
 .progress > i { display: block; height: 100%; background: var(--accent-text); transition: width var(--dur-base) var(--ease-out); }
 
 /* ---------- Empty filter result ---------- */
+/* A view with nothing to show: what is missing, and the one thing to do about it. */
+.page-empty { max-width: 52ch; margin: 18vh auto 0; text-align: center; display: grid; justify-items: center; gap: var(--space-4); color: var(--muted); }
+.page-empty h2 { font: var(--weight-semibold) var(--text-xl) / var(--leading-snug) var(--font-ui); color: var(--text); }
+.stage .page-empty { margin-top: 0; }
 .no-match { padding: var(--space-12) var(--space-8); text-align: center; color: var(--muted); }
-.no-match h2 { font: var(--weight-semibold) var(--text-xl) / var(--leading-snug) var(--font-display); color: var(--text); margin-bottom: var(--space-2); }
+.no-match .btn { margin-top: var(--space-2); }
+.no-match h2 { font: var(--weight-semibold) var(--text-xl) / var(--leading-snug) var(--font-ui); color: var(--text); margin-bottom: var(--space-2); }
 
 /* ---------- Drop zone (covers only the list, never the play view) ---------- */
 .dropzone {
@@ -571,7 +597,7 @@ input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible { outlin
   border: 2px dashed var(--accent-text); border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--bg) 94%, transparent);
 }
-.dropzone strong { font: var(--weight-semibold) var(--text-2xl) / var(--leading-tight) var(--font-display); }
+.dropzone strong { font: var(--weight-semibold) var(--text-2xl) / var(--leading-tight) var(--font-ui); }
 .dropzone p { color: var(--muted); }
 .dropzone p.dim { font-size: var(--text-sm); }
 .dropzone svg { width: 34px; height: 34px; color: var(--accent-text); margin: 0 auto var(--space-2); }
@@ -583,7 +609,7 @@ input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible { outlin
   border: 1px solid var(--line-strong); border-radius: var(--radius-md);
 }
 .dialog-head { padding: var(--space-6) var(--space-6) var(--space-2); }
-.dialog-head h2 { font: var(--weight-semibold) var(--text-xl) / var(--leading-snug) var(--font-display); }
+.dialog-head h2 { font: var(--weight-semibold) var(--text-xl) / var(--leading-snug) var(--font-ui); }
 .dialog-body { padding: var(--space-2) var(--space-6) var(--space-5); color: var(--text-2); }
 .dialog-foot { display: flex; justify-content: flex-end; gap: var(--space-2); padding: var(--space-4) var(--space-6); border-top: 1px solid var(--line); }
 .choices { display: grid; margin-top: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-sm); }
@@ -606,7 +632,7 @@ input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible { outlin
 .rating-line { color: var(--muted); font-variant-numeric: tabular-nums; }
 .rating-line .est { color: var(--faint); }
 .player + .player { margin-top: var(--space-3); }
-.player .tag { font-size: var(--text-xs); font-weight: var(--weight-bold); color: var(--accent-text); letter-spacing: var(--tracking-caps); text-transform: uppercase; margin-left: 6px; }
+.player .tag { font-size: var(--text-xs); font-weight: var(--weight-bold); color: var(--accent-text); margin-left: 6px; }
 .panel .moves { font-size: var(--text-md); }
 .panel .mv { padding: 4px 10px; cursor: default; }
 .panel .mv:hover { background: none; }
@@ -619,11 +645,17 @@ input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible { outlin
 /* =========================== Game list =========================== */
 
 .list-screen { height: 100%; display: flex; flex-direction: column; min-height: 0; position: relative; }
-.list-screen .games-head { padding-bottom: var(--space-3); }
+.list-screen .games-head { align-items: flex-start; padding-bottom: var(--space-4); }
+.list-screen .games-head .summary { margin-top: 4px; }
 
-/* Toolbar: search and period stay visible, everything else sits behind "Filters". */
+/* Toolbar: the search and the rating line stay visible, the filters sit behind "Filters"; what is
+   set reads as a sentence in a row of its own, only while something is. */
 .toolbar { display: flex; align-items: center; gap: var(--space-3); padding: 0 var(--space-8) var(--space-4); flex-wrap: wrap; position: relative; }
-.toolbar .search { flex: 1; max-width: 440px; }
+.toolbar .search { flex: 1 1 200px; max-width: 280px; }
+.toolbar .form { flex: none; margin: 0 0 0 auto; }
+.toolbar .filter-say { order: 1; flex: 1 0 100%; color: var(--text-2); }
+.toolbar .filter-say .link-btn { margin-left: var(--space-2); font-size: inherit; }
+@media (max-width: 1199px) { .toolbar .form .dim { display: none; } }
 .filter-btn { position: relative; }
 .filter-btn .badge-count {
   min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--radius-pill);
@@ -632,13 +664,6 @@ input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible { outlin
 }
 .filter-btn[aria-expanded="true"] { background: var(--raised-hover); border-color: var(--line-strong); }
 .chips-active { display: flex; gap: 6px; flex-wrap: wrap; }
-.chip-x {
-  display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 6px 0 10px;
-  border-radius: var(--radius-pill); border: 1px solid var(--line); background: var(--raised);
-  font-size: var(--text-sm); font-weight: var(--weight-bold); color: var(--text-2);
-}
-.chip-x span { color: var(--faint); font-size: var(--text-md); line-height: 1; padding: 0 2px; }
-.chip-x:hover span { color: var(--text); }
 
 /* Filter popover (Review): under its button, but always inside the window: it moves left as far
    as it must (left set by the screen), is never wider than the window and scrolls inside when the
@@ -651,14 +676,18 @@ input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible { outlin
 }
 .popover .pop-foot { position: sticky; bottom: 0; background: var(--surface); display: flex; justify-content: space-between; align-items: center; margin: var(--space-3) calc(-1 * var(--space-5)) 0; padding: var(--space-3) var(--space-5); border-top: 1px solid var(--line); }
 
+/* A choice below its words (Settings, a row with a hint): only as wide as its options need. */
+.st-body .choice-row:has(.sub) .opts { width: max-content; max-width: 100%; grid-auto-columns: minmax(6.5rem, auto); }
+.st-body .choice-row:has(.sub) .opts button { padding: 0 10px; }
+
 /* Choice rows (component "Choice"): a label column and one choice per row. Each row is a subgrid
    of the whole, so the labels form one column, every control starts at the same edge, a row's
    hairline runs through and label and option text sit on one baseline. The options of a row
    share its width equally; no frames, only the chosen one has a surface (the accent's soft
-   one). A filter starts with All. Style chosen by the owner, 2026-12-18. */
+   one). A filter starts with All. */
 .crows { display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: var(--space-3); }
 .crow { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--line); }
-/* The label muted and set apart from the options (owner, 2026-12-18). */
+/* The label muted and set apart from the options. */
 .crow > .lab { color: var(--muted); font-size: var(--text-sm); font-weight: var(--weight-semibold); white-space: nowrap; }
 .crow > .ctl { min-width: 0; }
 .crows .select { width: 100%; height: 32px; }
@@ -687,11 +716,18 @@ input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible { outlin
    so switching does not move the panel. */
 .pz-title { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--control-md); }
 .pz-set-btn { flex: none; max-width: 50%; }
+/* A narrow panel: closer, so that the button never leaves the panel (its longest labels: "Theme set",
+   and "Practice" with the count). */
+@container rv-panel (width < 31rem) {
+  .pz-title { gap: var(--space-2); }
+  .pz-title .pz-cats { gap: var(--space-3); }
+  .pz-title .pz-set-btn { gap: var(--space-2); }
+}
 
 /* Result square (Insights and the game list): muted green / grey / red with the
    letter W / ½ / L, which carries the meaning on its own (the grey is low contrast on purpose).
    As a button it opens the game. The older shape marker `.result` stays for the mockups. */
-/* The letter optically centred: on its cap height, not its font box (owner, 2026-12-18). Its span
+/* The letter optically centred: on its cap height, not its font box. Its span
    is trimmed to cap height and baseline, and its baseline stands a whole number of pixels above
    the square's foot, so square and letter snap to pixels alike in every row (centred in the font
    box, it was a pixel high in some rows in WebKit). */
@@ -715,14 +751,14 @@ button.res-sq { cursor: pointer; }
 button.res-sq:hover, button.res-sq:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; position: relative; z-index: 1; }
 
 /* Side pawn: which color the user played. A small pawn (our own drawing), not a square, which
-   read as a checkbox (owner, 2026-12-18).
-   Placement: a letter of our own pawn font (two glyphs, `tools/pawn-font/build.py`), inside the
+   read as a checkbox.
+   Placement: a letter of our own pawn font (two glyphs), inside the
    text's own element: set like the text, so its foot is that line's baseline in every engine,
    pixel for pixel (as an inline SVG it was up to a pixel off in WebKit, which snaps text to
    whole pixels but not images). `line-height: 0` and the font's small metrics keep it from
    making a line taller; inline-block keeps a parent's underline off it. In a two-line entry it
    sits in the first line.
-   Shape (owner, 2026-12-18): it always looks like its color, in the text's color: in light White
+   Shape: it always looks like its color, in the text's color: in light White
    is the hollow pawn and Black the full one, in dark the other way round; both equally big. About
    as high as the text with its descenders (md); sm and lg in proportion. */
 @font-face { font-family: "Luft Pawn"; src: url("fonts/luft-pawn.woff") format("woff"); font-display: block; }
@@ -796,19 +832,14 @@ button.res-sq:hover, button.res-sq:focus-visible { outline: 2px solid var(--acce
 .go { color: var(--faint); opacity: 0; transition: opacity var(--dur-fast); font-size: var(--text-lg); }
 .feed-row:hover .go, .feed-row[aria-selected="true"] .go { opacity: 1; }
 
-/* The list: a calm column of two-line rows, no table header; head and toolbar share it. */
-.list-col .games-head, .list-col .toolbar { width: 100%; max-width: calc(900px + 2 * var(--space-8)); margin: 0 auto; }
-.list-col .games-head { align-items: flex-end; }
+/* The list: a calm column of two-line rows, no table header, no day headings (the date stands in
+   the row); head and toolbar share it. */
+.list-col .games-head, .list-col .toolbar { width: 100%; max-width: calc(1080px + 2 * var(--space-8)); margin: 0 auto; }
 .feed-wrap { flex: 1; min-height: 0; overflow-y: auto; }
-.feed { max-width: calc(900px + 2 * var(--space-8)); margin: 0 auto; padding: 0 var(--space-8) var(--space-8); container: feed / inline-size; }
-.feed-day {
-  display: flex; justify-content: space-between; padding: var(--space-5) 0 var(--space-2); border-bottom: 1px solid var(--line);
-  font-size: var(--text-xs); font-weight: var(--weight-bold); letter-spacing: var(--tracking-caps); text-transform: uppercase; color: var(--faint);
-}
-.feed-day .count { text-transform: none; letter-spacing: 0; font-weight: var(--weight-semibold); }
+.feed { position: relative; max-width: calc(1080px + 2 * var(--space-8)); margin: 0 auto; padding: 0 var(--space-8) var(--space-8); container: feed / inline-size; }
 .feed-row {
-  display: grid; grid-template-columns: 30px minmax(0, 1fr) 5rem 4.25rem 3.5rem 150px 18px; align-items: center; gap: var(--space-4);
-  padding: 12px var(--space-3) 13px; margin: 0 calc(-1 * var(--space-3));
+  display: grid; grid-template-columns: 28px minmax(0, 1fr) 5rem 8.5rem 3.5rem 8.5rem 14px; align-items: center; gap: var(--space-4);
+  padding: 7px var(--space-3) 8px; margin: 0 calc(-1 * var(--space-3));
   border-radius: var(--radius-sm); cursor: pointer; position: relative;
 }
 /* The line under a game is straight to its ends: drawn on its own, not as the bottom border of a
@@ -821,16 +852,17 @@ button.res-sq:hover, button.res-sq:focus-visible { outline: 2px solid var(--acce
 .feed-row .l1 { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .feed-row .l1 .opp { font-weight: var(--weight-bold); font-size: var(--text-lg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .feed-row .l1 .rt { margin: 0; }
-.feed-row .l2 { display: flex; align-items: center; gap: 8px; color: var(--faint); font-size: var(--text-sm); margin-top: 3px; min-width: 0; white-space: nowrap; }
+.feed-row .l2 { display: flex; align-items: center; gap: 8px; color: var(--faint); font-size: var(--text-sm); margin-top: 1px; min-width: 0; white-space: nowrap; }
 .feed-row .l2 .op-name { color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
-/* Beside the names: "Rapid" over "10+5", then the platform's letter and the time of day. */
+/* Beside the names: "Rapid" over "10+5", then the platform's letter and the date (the time of day as
+   its tooltip). */
 .feed-row .tc { justify-self: end; }
-.feed-row .when { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; color: var(--faint); font-size: var(--text-sm); white-space: nowrap; }
-/* A narrow list (a small window, large text) drops the time of day: the opening gets the room; the
-   platform's letter stays. */
-@container feed (width < 52rem) {
-  .feed-row { grid-template-columns: 30px minmax(0, 1fr) 5rem 18px 3.5rem 150px 18px; }
-  .feed-row .when .num { display: none; }
+.feed-row .when { display: inline-flex; align-items: center; gap: 10px; padding-left: var(--space-5); color: var(--muted); font-size: var(--text-sm); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* A narrow list (a small window, large text): tighter columns, no arrow at the end. */
+@container feed (width < 58rem) {
+  .feed-row { grid-template-columns: 28px minmax(0, 1fr) 4rem 8rem 2.75rem 7rem; gap: var(--space-3); }
+  .feed-row .go { display: none; }
+  .feed-row .when { padding-left: var(--space-3); }
 }
 
 /* Quiet tag next to a name, e.g. "vs computer". */
@@ -843,8 +875,11 @@ button.res-sq:hover, button.res-sq:focus-visible { outline: 2px solid var(--acce
  * under the board: the board takes the freed height.
  * ===================================================================================== */
 
-.rv .board-col { width: min(100%, calc(100vh - 96px)); }
-.rv .stage { padding-top: var(--space-4); padding-bottom: var(--space-4); }
+.rv .board-col { --above: 96px; gap: var(--space-2); }
+.rv .stage { padding: var(--space-3) var(--space-5); }
+/* Names and clocks a little lower than elsewhere: the board takes the height. */
+.rv .avatar { width: 28px; height: 28px; }
+.rv .clock { padding: 0 10px; line-height: 28px; font-size: 1.2rem; }
 
 /* ---------- Panel head: back, metadata in one line, tabs, tools ---------- */
 .rv-panel { overflow: hidden; container: rv-panel / inline-size; }
@@ -855,13 +890,14 @@ button.res-sq:hover, button.res-sq:focus-visible { outline: 2px solid var(--acce
 .btn.icon-sm { width: 32px; padding: 0; border-color: transparent; }
 .btn.icon-sm svg { width: 18px; height: 18px; }
 /* Most important first; the full text is the tooltip. */
-/* The review header: the opponent as the title, the date beside it; below, the categories as
-   chips and the opening on a line of its own (structure instead of separators). */
+/* The review header: the opponent as the title, the date beside it; below in one row the result,
+   the only one with a field, then time control, platform and opening as text set apart by space. */
 .rv-name { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
 .rv-name .opp { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text); font: var(--weight-bold) var(--text-lg) / 1.2 var(--font-ui); }
-.rv-date { margin-left: auto; padding-left: var(--space-3); color: var(--faint); font-size: var(--text-sm); }
-.rv-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 0 calc(32px - 10px + var(--space-2)); }
-.rv-opening { margin: 6px 0 0 calc(32px - 10px + var(--space-2)); color: var(--text-2); font-size: var(--text-md); line-height: 1.35; }
+.rv-date { margin-left: auto; padding-left: var(--space-3); color: var(--muted); font-size: var(--text-sm); }
+.rv-chips { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) 14px; margin: var(--space-1) 0 0 calc(32px - 10px + var(--space-2)); }
+.rv-chips .cat:not(.win, .draw, .loss) { padding: 0; box-shadow: none; }
+.rv-opening { min-width: 0; color: var(--text-2); font-size: var(--text-sm); line-height: 1.35; }
 
 /* Tabs: underline tabs (component "Tabs"). */
 .tabs { display: flex; gap: var(--space-6); }
@@ -891,9 +927,9 @@ button.res-sq:hover, button.res-sq:focus-visible { outline: 2px solid var(--acce
 .menu svg { color: var(--muted); }
 
 /* ---------- Panel foot: Start review, or Back / Next / Next mistake ---------- */
-.rv-foot { padding: var(--space-4) var(--space-6); border-top: 1px solid var(--line); display: grid; gap: var(--space-2); }
-.rv-foot.steps { grid-template-columns: auto auto 1fr; }
-.rv-foot .btn { height: 56px; font-size: var(--text-lg); padding: 0 16px; gap: 8px; }
+.rv-foot { padding: var(--space-3) var(--space-6); border-top: 1px solid var(--line); display: grid; gap: var(--space-2); }
+.rv-foot.steps { grid-template-columns: auto auto minmax(0, 1fr); }
+.rv-foot .btn { padding: 0 16px; gap: 8px; }
 .rv-foot .btn svg { width: 22px; height: 22px; }
 .rv-foot.steps .btn:not(.primary) { padding: 0 18px 0 12px; }
 .rv-foot.steps .btn:not(.primary):nth-child(2) { padding: 0 12px 0 18px; }
@@ -909,95 +945,156 @@ button.res-sq:hover, button.res-sq:focus-visible { outline: 2px solid var(--acce
 .compare col.c-side { width: 132px; }
 .compare th, .compare td { padding: 0; }
 .compare thead th { text-align: right; padding: var(--space-2) 0 0; vertical-align: bottom; font-weight: inherit; }
-/* Each side's pawn and name over its numbers (owner, 2026-12-18): the pawn close to its own name
+/* Each side's pawn and name over its numbers: the pawn close to its own name
    (the pawn's own small margin), the columns well apart; a long name shortened with "…", in
    full on hover. table-layout fixed so a name never widens its column. */
 .compare { table-layout: fixed; }
 .compare thead th + th { padding-left: var(--space-5); }
 .compare .who { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--text-md); font-weight: var(--weight-semibold); }
 .compare .who.you { color: var(--text); }
-.compare tr.acc td { padding: 0 0 var(--space-2); text-align: right; border-bottom: 1px solid var(--line); }
-.compare tr.acc td:first-child { text-align: left; color: var(--muted); font-size: var(--text-md); font-weight: var(--weight-semibold); vertical-align: bottom; padding-bottom: calc(var(--space-2) + 6px); }
+.compare tr.acc td { padding: 0 0 6px; text-align: right; border-bottom: 1px solid var(--line); }
+.compare tr.acc td:first-child { text-align: left; color: var(--muted); font-size: var(--text-md); font-weight: var(--weight-semibold); vertical-align: bottom; }
 .acc-big { font: var(--weight-bold) 2.4rem / 1.05 var(--font-num); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
 .acc-big small { font: var(--weight-semibold) var(--text-lg) var(--font-ui); color: var(--muted); margin-left: 1px; }
-/* Compact rows, so the whole overview fits without scrolling. */
-.compare tbody td { height: 1.6rem; vertical-align: middle; }
+/* Compact rows, so that key moments are in sight below the table. */
+.compare tbody td { height: 1.4rem; vertical-align: middle; }
 .compare tbody td.n { text-align: right; font-weight: var(--weight-bold); padding-right: 14px; }
-.compare tbody td.n.zero { color: var(--faint); font-weight: var(--weight-medium); }
+.compare tbody td.n.zero { color: var(--muted); font-weight: var(--weight-medium); }
 /* Badge centered on the label's line, with a clear gap (approved fix 2026-12-02). */
 .compare .cls { display: flex; align-items: center; gap: var(--space-3); line-height: 1; font-weight: var(--weight-semibold); color: var(--text-2); }
 .compare .cls > .badge, .moment > .badge { display: block; }
+.compare .cls > .badge { width: 1.2rem; height: 1.2rem; }
 .compare tr.zero-row .cls { color: var(--muted); }
-.compare tr.gap td { height: 6px; }
-.compare tr.problem-first td { border-top: 1px solid var(--line); height: calc(1.6rem + 4px); padding-top: 4px; }
+.compare tr.problem-first td { border-top: 1px solid var(--line); height: calc(1.4rem + 3px); padding-top: 3px; }
 .compare tr.clickable { cursor: pointer; }
 .compare tr.clickable:hover td { background: var(--raised); }
 .compare tr.clickable:hover td:first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
 .compare tr.clickable:hover td:last-child { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
 
 .moment {
-  width: 100%; display: grid; grid-template-columns: var(--badge-sm) 82px 1fr auto 12px; align-items: center; gap: var(--space-3);
-  padding: 7px var(--space-6); border: 0; background: none; text-align: left;
+  width: 100%; display: grid; grid-template-columns: var(--badge-sm) minmax(5.5rem, max-content) 1fr auto; align-items: start; gap: var(--space-3);
+  padding: 6px var(--space-6); border: 0; background: none; text-align: left;
 }
 .moment:hover { background: var(--raised); }
 .moment .m-san { font-weight: var(--weight-bold); white-space: nowrap; }
-.moment .m-what { color: var(--muted); font-size: var(--text-md); min-width: 0; }
-/* The opponent's moments: their name small above the class (no "·"). */
-.moment .m-what .them { display: block; color: var(--faint); font-size: var(--text-xs); font-weight: var(--weight-semibold); }
+.moment > .badge, .moment .m-san, .moment .m-delta { margin-top: 1px; }
+.moment .m-what { min-width: 0; font-size: var(--text-md); }
+.moment .m-line { display: flex; gap: 6px; min-width: 0; }
+.moment .m-cls { flex: none; font-weight: var(--weight-bold); }
+.moment .them { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--weight-semibold); }
 /* The one-line summary is always readable in full: it wraps instead of being cut. */
 .moment .m-what .m-sum { display: block; color: var(--text-2); overflow-wrap: anywhere; }
-.moment .m-delta { font: var(--weight-bold) var(--text-sm) / 1 var(--font-num); font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
-.moment .go { color: var(--faint); }
+.moment .m-delta { font: var(--weight-bold) var(--text-md) / 1.5 var(--font-num); font-variant-numeric: tabular-nums; color: var(--text-2); white-space: nowrap; }
+/* Yours speak up; the opponent's step back and carry their name before the class. */
+.moment.theirs :is(.m-san, .m-what, .m-cls, .m-sum, .m-delta) { color: var(--muted); font-weight: var(--weight-medium); }
+.moment.theirs > .badge { width: 1.05rem; height: 1.05rem; justify-self: center; margin-top: 3px; opacity: 0.75; }
 
 /* ---------- Review mode: the current move ---------- */
 .cur { padding: var(--space-4) var(--space-6) var(--space-6); }
+/* The move on top, the whole game below it in the room that is left. */
+.panel-body.mv-body { display: flex; flex-direction: column; }
+.mv-body > .cur { flex: none; padding-bottom: var(--space-4); }
 .cur .mini-graph { margin-bottom: var(--space-3); }
-.cur-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-5); }
+.cur-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-3); }
 .cur-top .link-btn { font-size: var(--text-sm); }
-.cur-top .pos { color: var(--faint); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
-.cur-label {
-  display: flex; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-3);
-  font-size: var(--text-xs); font-weight: var(--weight-bold); letter-spacing: var(--tracking-caps); text-transform: uppercase; color: var(--faint);
-}
-.cur-label .key { flex: none; white-space: nowrap; color: var(--accent-text); }
-/* "Move 12" and who played it, set apart by space (no "·"), on one line: a long name ends in
-   "…" (full name in the tooltip); "Key moment 2 of 4" never wraps. */
-.cur-label .where { display: flex; min-width: 0; white-space: nowrap; }
-.cur-label .side { margin-left: var(--space-2); color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-/* Move notation is never transformed. */
-.cur-head { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: var(--space-4); }
-.cur-head h2 { font: var(--weight-semibold) var(--text-2xl) / 1.15 var(--font-display); letter-spacing: var(--tracking-display); }
+.cur-top .pos { color: var(--muted); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+/* Badge, move with its class, and the evaluation in one row. */
+.cur-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); }
+.cur-head h2 { font: var(--weight-bold) var(--text-2xl) / 1.15 var(--font-ui); }
 .cur-head h2:only-child { grid-column: 1 / -1; }
-.cur-head .cls-word { display: block; font: var(--weight-bold) var(--text-md) / 1.4 var(--font-ui); letter-spacing: 0; margin-top: 2px; }
-.cur-head .cls-word.muted { color: var(--muted); }
-.cur-head .cls-word .cls-ev { margin-left: var(--space-2); font-family: var(--font-num); }
+.cur-head h2:first-child:not(:only-child) { grid-column: 1 / 3; }
+.cur-head .cls-word { display: block; font: var(--weight-bold) var(--text-md) / 1.4 var(--font-ui); margin-top: 2px; }
+.cur-head .cls-word .who { margin-left: var(--space-2); color: var(--muted); font-weight: var(--weight-medium); }
+.cur-ev { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; font: var(--weight-bold) var(--text-lg) / 1 var(--font-num); font-variant-numeric: tabular-nums; color: var(--muted); }
+.cur-ev .after { color: var(--text); font-size: var(--text-xl); }
+/* The end of playing on: the evaluation at the start and at the end, on a line of its own. */
 .cur-eval { display: flex; align-items: baseline; gap: var(--space-3); margin-top: var(--space-5); padding: var(--space-3) 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .cur-eval .what { color: var(--faint); font-size: var(--text-sm); font-weight: var(--weight-semibold); margin-right: auto; }
 .cur-eval .v { font: var(--weight-bold) var(--text-xl) / 1 var(--font-num); font-variant-numeric: tabular-nums; color: var(--muted); }
 .cur-eval .v.after { color: var(--text); }
 .cur-eval .arrow { color: var(--faint); font-size: var(--text-lg); }
-.cur-better { margin-top: var(--space-5); }
-.cur-better .label { display: block; margin-bottom: 6px; }
-.cur-better .best-move { font: var(--weight-semibold) var(--text-xl) / 1.2 var(--font-display); color: var(--c-best-text); }
-.cur-better .best-move.plain { color: var(--text-2); }
-.cur-better .best-move .ev { font: var(--weight-bold) var(--text-md) var(--font-num); color: var(--muted); margin-left: 8px; }
-.cur .actions { margin-top: var(--space-5); }
-.cur .actions .btn { flex: 1; }
+/* With the setting "Right away": the best move, named below the reason. */
+.best-now { margin-top: var(--space-4); color: var(--muted); }
+.best-now b { margin: 0 var(--space-2) 0 6px; color: var(--c-best-text); font-size: var(--text-lg); }
+/* A variation instead of the game: the tag as something chosen, then what it belongs to. */
+.var-head { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3); min-width: 0; font-size: var(--text-md); color: var(--muted); }
+.var-tag { flex: none; padding: 4px 8px; border-radius: var(--radius-xs); background: var(--accent-soft); color: var(--text); font: var(--weight-bold) var(--text-sm) / 1.2 var(--font-ui); }
+.var-of .san { color: var(--text-2); font-weight: var(--weight-semibold); white-space: nowrap; }
+.cur-head .cls-word .best { color: var(--c-best-text); }
+.cur .actions { display: flex; gap: var(--space-2); margin-top: var(--space-4); }
+.cur .actions .btn { flex: 1 1 0; min-width: 0; }
+.cur .actions .btn.primary { flex-grow: 1.6; }
+.cur .line.long { margin-top: var(--space-4); }
 .cur .note { color: var(--muted); font-size: var(--text-md); margin-top: var(--space-4); }
-/* Explanation of a move: the main sentence, a quieter second one; moves are buttons, the
-   move that wins the material underlined. */
+/* Explanation of a move: the main sentence, a quieter second one, in plain words (no moves). */
 .cur-why { color: var(--text-2); font-size: var(--text-md); line-height: 1.5; margin-top: var(--space-3); }
-.cur-why.main { color: var(--text); font-size: var(--text-lg); margin-top: var(--space-5); }
+.cur-why.main { color: var(--text); font-size: var(--text-lg); margin-top: var(--space-4); }
 /* A positional remark: less certain than the facts above it, so quieter and labelled. */
 .cur-why.unsure { color: var(--muted); }
 .cur-why.unsure .label { margin-right: var(--space-2); }
+
+/* The whole game below the current move, two columns with the evaluation after each move. */
+.ml { position: relative; flex: 1 1 0; min-height: 6rem; overflow-y: auto; padding: var(--space-2) var(--space-6); border-top: 1px solid var(--line); }
+.ml-row { display: grid; grid-template-columns: 2rem 1fr 1fr; gap: var(--space-2); align-items: center; }
+.ml .no { color: var(--muted); font-size: var(--text-sm); text-align: right; padding-right: var(--space-1); }
+.ml-mv { display: flex; align-items: center; gap: 6px; height: 30px; min-width: 0; padding: 0 var(--space-2); border: 0; border-radius: var(--radius-sm); background: none; color: var(--text); font: var(--weight-semibold) var(--text-md) / 1 var(--font-ui); text-align: left; cursor: pointer; }
+.ml-mv .badge { flex: none; width: 18px; height: 18px; }
+.ml-mv .ev { margin-left: auto; color: var(--muted); font-size: var(--text-sm); font-weight: var(--weight-medium); }
+.ml-mv:hover { background: var(--raised); }
+.ml-mv[aria-current="true"] { background: var(--accent-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent); }
+.ml-mv:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+
+/* What an arrow on the board shows, beside the mouse while it is on the arrow. */
+.arrow-tip { position: absolute; z-index: 30; margin: 14px 0 0 14px; padding: 5px 10px; border-radius: var(--radius-sm); background: var(--raised); color: var(--text); box-shadow: 0 0 0 1px var(--line-strong), 0 6px 16px rgb(0 0 0 / 0.35); font-size: var(--text-md); font-weight: var(--weight-semibold); white-space: nowrap; pointer-events: none; }
+.arrow-tip.left { transform: translateX(calc(-100% - 28px)); }
+.arrow-tip::first-letter { text-transform: uppercase; }
+
+/* A small window (the sidebar is a rail there too): a narrower panel, so the board gets the room;
+   the head in one row, and always at least four rows of the game below the move. */
+@media (max-width: 1199px) {
+  .screen.rv { grid-template-columns: minmax(0, 1fr) clamp(340px, 22.7rem, 40vw); }
+  .rv .stage { padding-inline: var(--space-4); }
+  .rv-panel { --coach-portrait: 48px; }
+  .rv-panel :is(.rv-head, .cur, .ml, .rv-foot, .moment, .an-engine, .an-moves, .an-explorer, .an-variation) { padding-inline: var(--space-4); }
+  .rv-panel .rv-chips { flex-wrap: nowrap; margin-left: 0; white-space: nowrap; }
+  .rv-panel .rv-chips .cat { flex: none; }
+  .rv-panel .rv-chips .src-name { display: none; }
+  .rv-panel .rv-opening { overflow: hidden; text-overflow: ellipsis; }
+  .rv-panel .rv-foot { padding-block: 10px; }
+  .rv-panel .rv-foot .btn, .rv-panel .rv-foot.steps .btn:not(.primary) { height: var(--control-md); font-size: var(--text-md); padding: 0 var(--space-3); gap: 6px; }
+  .rv-panel .rv-foot .btn svg { width: 18px; height: 18px; }
+  .rv-panel .ml { min-height: calc(4 * 26px + 2 * var(--space-1)); padding-block: var(--space-1); }
+  .rv-panel .ml-mv { height: 26px; }
+  .rv-panel .mv-body > .cur { padding-block: var(--space-2) var(--space-3); }
+  .rv-panel .mini-graph { margin-bottom: var(--space-2); }
+  .rv-panel .cur-top { margin-bottom: 6px; }
+  .rv-panel .cur-head .badge { --badge-xl: 2.4rem; }
+  .rv-panel .cur .actions { margin-top: 10px; }
+  .rv-panel .cur .actions .btn { padding: 0 var(--space-2); white-space: nowrap; }
+  .rv-panel .cur .actions .kbd { display: none; }
+  /* The coach's name below the portrait: the words get its line. */
+  .rv-panel .coach { gap: 10px; margin-top: var(--space-2); min-height: 70px; }
+  .rv-panel .coach-name { position: absolute; left: -58px; top: 50px; width: 48px; text-align: center; }
+  .rv-panel .bubble { padding: 7px var(--space-3) 9px; }
+  .rv-panel .bubble::before { top: 20px; }
+  .rv-panel .bubble :is(.cur-why, .cur-why.main) { line-height: 1.4; }
+  .rv-panel .coach-terms { margin-top: 6px; }
+  /* A long explanation: the graph has made room, the gaps close up. */
+  .rv-panel .mv-body > .cur.tight { padding-block: var(--space-1); }
+  .rv-panel .cur.tight .coach { margin-top: 5px; }
+  .rv-panel .cur.tight .actions { margin-top: 7px; }
+  .rv-panel .cur.tight .actions .btn { height: var(--control-sm); }
+  .rv-panel .acc-big { font-size: 1.75rem; }
+  .rv-panel .compare col.c-side { width: 104px; }
+  .rv-panel .moment { grid-template-columns: var(--badge-sm) minmax(4.6rem, max-content) 1fr auto; gap: 10px; }
+}
 
 /* A coach as the voice of the explanations: his portrait beside a speech bubble with his
  * sentences, in the explanation's place. One portrait size everywhere: --coach-portrait. The portrait stands on a light board square, the same
  * in both modes like the board; the bubble is the raised surface with a thin line and a small
  * tail towards him, his name as a small label at its top. The sentences keep `.cur-why`. */
 .coach, .coach-card, .coach-choice { --coach-words: var(--weight-regular) var(--text-base) / 1.5 var(--font-ui); }
-.coach { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: start; margin-top: var(--space-5); }
+.coach { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: start; margin-top: var(--space-4); }
 .coach-portrait { display: block; flex: none; width: var(--coach-portrait); height: var(--coach-portrait); overflow: hidden; border-radius: var(--radius-lg); background: var(--sq-light); box-shadow: inset 0 0 0 1px var(--line); }
 .coach-portrait img { display: block; width: 100%; height: 100%; }
 .bubble { position: relative; min-width: 0; padding: var(--space-3) var(--space-4) var(--space-4); background: var(--raised); border: 1px solid var(--line-strong); border-radius: var(--radius-lg); }
@@ -1006,20 +1103,20 @@ button.res-sq:hover, button.res-sq:focus-visible { outline: 2px solid var(--acce
   background: var(--raised); border-left: 1px solid var(--line-strong); border-bottom: 1px solid var(--line-strong);
   transform: rotate(45deg);
 }
-.coach-name { display: block; font-size: var(--text-xs); font-weight: var(--weight-bold); letter-spacing: var(--tracking-caps); text-transform: uppercase; color: var(--accent-text); line-height: 1; }
-/* His words: one face and one size everywhere: the explanations, his word
-   after a good move, the closing line and the sample on his card in Settings (--coach-words). */
+.coach-name { display: block; font-size: var(--text-sm); font-weight: var(--weight-bold); color: var(--muted); line-height: 1; }
+/* His words: one face and one size everywhere: the explanations, the closing line and the
+   sample on his card in Settings (--coach-words). */
 .bubble .cur-why, .bubble .cur-why.main, .bubble .closing-line { margin-top: var(--space-2); font: var(--coach-words); }
 .bubble .why-mv:hover { background: var(--raised-hover); }
 /* The closing line in the overview: one sentence, in his words' face like everything he says. */
 .closing-line { margin-top: var(--space-2); font: var(--coach-words); color: var(--text); }
-/* Mila's terms: underlined in her sentences, each explained once a game in a small box below
-   them (at most two a move); later only the underline, its note on hover. */
+/* Mila's terms: underlined in her sentences, each explained once a game right below
+   them, nothing framed inside the bubble (at most two a move); later only the underline, its note on hover. */
 .term { text-decoration: underline dotted var(--accent-text); text-decoration-thickness: 1.5px; text-underline-offset: 3px; cursor: help; }
 .coach-terms { display: grid; gap: var(--space-2); margin: var(--space-3) 0 0; }
-.coach-term { padding: var(--space-2) var(--space-3); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); font-size: var(--text-md); line-height: 1.45; }
-.coach-term dt { font-weight: var(--weight-semibold); color: var(--text-2); }
-.coach-term dd { margin: 2px 0 0; color: var(--muted); }
+.coach-term { font-size: var(--text-md); line-height: 1.45; }
+.coach-term dt { display: inline; margin-right: 6px; font-weight: var(--weight-semibold); color: var(--text); }
+.coach-term dd { display: inline; margin: 0; color: var(--muted); }
 /* The choice of coach (Settings → Review, the welcome screen): a radio group of cards. */
 .coach-choice { display: grid; gap: var(--space-3); margin-top: var(--space-4); }
 .coach-choice.compact { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -1029,13 +1126,12 @@ button.res-sq:hover, button.res-sq:focus-visible { outline: 2px solid var(--acce
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg);
 }
 .coach-option:hover { border-color: var(--line-strong); }
-.coach-option[aria-checked="true"] { border-color: var(--accent-text); box-shadow: inset 0 0 0 1px var(--accent-text); }
+.coach-option[aria-checked="true"] { background: var(--accent-soft); border-color: transparent; }
 .coach-choice.compact .coach-option { grid-template-columns: 1fr; gap: var(--space-3); padding: var(--space-3); }
 .coach-choice.compact .coach-portrait { width: 64px; height: 64px; }
 .coach-portrait.none { display: grid; place-items: center; color: var(--muted); background: var(--raised); }
-.coach-option-name { display: flex; align-items: baseline; gap: var(--space-3); font: var(--weight-semibold) var(--text-xl) / 1.2 var(--font-display); }
+.coach-option-name { display: flex; align-items: baseline; gap: var(--space-3); font: var(--weight-semibold) var(--text-xl) / 1.2 var(--font-ui); }
 .coach-choice.compact .coach-option-name { font-size: var(--text-lg); }
-.coach-chosen { font: var(--weight-bold) var(--text-xs) / 1 var(--font-ui); letter-spacing: var(--tracking-caps); text-transform: uppercase; color: var(--accent-text); }
 .coach-option-desc { display: block; margin-top: var(--space-2); color: var(--muted); font-size: var(--text-md); line-height: 1.45; max-width: 56ch; }
 .coach-option-sample { display: block; margin-top: var(--space-3); color: var(--text-2); font: var(--coach-words); max-width: 56ch; }
 .why-mv {
@@ -1049,14 +1145,13 @@ button.res-sq:hover, button.res-sq:focus-visible { outline: 2px solid var(--acce
 .legend i { display: inline-block; width: 18px; height: 4px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
 .legend .g { background: var(--arrow-better); }
 .legend .r { background: var(--arrow-threat); }
-.try-row { display: flex; align-items: center; gap: var(--space-3); margin-top: var(--space-5); padding: var(--space-3) 14px; border-radius: var(--radius-sm); background: var(--raised); }
-.try-row .verdict { font-weight: var(--weight-bold); display: inline-flex; align-items: baseline; gap: var(--space-2); }
-.try-row .verdict .san { font-weight: var(--weight-heavy); }
-.try-row .ev { margin-left: auto; font: var(--weight-bold) var(--text-md) var(--font-num); color: var(--muted); }
 
 /* A line of moves, each a click target (better line, engine lines, variation). */
 .line { display: flex; flex-wrap: wrap; gap: 2px; margin: var(--space-2) -4px 0; color: var(--muted); font-size: var(--text-md); }
 .line.long { margin-top: var(--space-5); }
+/* A line being stepped through: larger targets, the current move filled. */
+.line.steps { gap: var(--space-1); margin-left: 0; margin-right: 0; font-size: var(--text-lg); }
+.line.steps .line-mv { padding: 4px 8px; }
 .line-mv {
   border: 0; background: none; padding: 2px 5px; border-radius: var(--radius-xs); white-space: nowrap;
   font: inherit; font-weight: var(--weight-semibold); color: inherit;
@@ -1065,6 +1160,21 @@ button.line-mv { cursor: pointer; }
 button.line-mv:hover { background: var(--raised); color: var(--text); }
 .line-mv[aria-current="true"] { background: var(--accent-soft); color: var(--text); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent); }
 .line-mv.first { color: var(--text-2); }
+
+/* ---------- Playing on from a mistake (review) ---------- */
+/* Which of your moves it is: a part for each, the current one outlined. */
+.po-count { margin-top: var(--space-4); color: var(--text-2); font-size: var(--text-md); font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; }
+.po-bar { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: var(--space-1); margin-top: var(--space-2); }
+.po-bar i { height: 8px; border-radius: var(--radius-xs); background: var(--raised); box-shadow: inset 0 0 0 1px var(--line-strong); }
+/* Progress is information, not something to click: no accent for what is done. */
+.po-bar i.done { background: var(--muted); box-shadow: none; }
+.po-bar i.now { box-shadow: inset 0 0 0 2px var(--accent-text); }
+.po-goal { margin-top: var(--space-4); color: var(--text-2); line-height: var(--leading-body); }
+.cur .note.po-why { margin-top: var(--space-2); }
+.po-result { display: flex; align-items: center; gap: var(--space-2); }
+.po-result svg { flex: none; }
+.po-result.ok svg { color: var(--c-best-text); }
+.tabs [role="tab"]:disabled { opacity: 0.45; cursor: default; }
 
 /* ---------- Analysis tab ---------- */
 .an-engine, .an-variation, .an-explorer { padding: var(--space-4) var(--space-6); border-bottom: 1px solid var(--line); }
@@ -1107,7 +1217,7 @@ button.line-mv:hover { background: var(--raised); color: var(--text); }
    content (lib/fitTable.ts measures it), the time columns go, then the eval columns. */
 .move-table.no-time .t, .move-table.no-eval .ev { display: none; }
 .an-moves .move-table .mv { border: 0; background: none; font: inherit; font-weight: var(--weight-semibold); color: var(--text); display: inline-flex; gap: 6px; align-items: center; }
-.phase-tag { display: block; color: var(--faint); font-size: var(--text-2xs); font-weight: var(--weight-bold); letter-spacing: var(--tracking-caps); text-transform: uppercase; padding: 6px 0 2px 36px; }
+.phase-tag { display: block; color: var(--faint); font-size: var(--text-2xs); font-weight: var(--weight-bold); padding: 6px 0 2px 36px; }
 
 /* =====================================================================================
  * Puzzles: board in the middle, seen from the side to move, no eval bar;
@@ -1116,8 +1226,13 @@ button.line-mv:hover { background: var(--raised); color: var(--text); }
  * Review's step foot. Game, themes and reason appear only after the puzzle.
  * ===================================================================================== */
 
-.pz .board-col { width: min(100%, calc(100vh - 96px)); }
+.pz .board-col { --above: 96px; --beside: 0px; }
 .pz .stage { padding-top: var(--space-4); padding-bottom: var(--space-4); }
+/* This session (counts and rating) stands at the foot of the panel, the task at its top. */
+.pz-panel .panel-body { display: flex; flex-direction: column; }
+.pz-panel .panel-body > * { flex: none; }
+.pz-panel .pz-session { margin-top: auto; border-top: 1px solid var(--line); border-bottom: 0; }
+.pz-session .pz-sess-foot:first-child { margin-top: 0; }
 .pz-head { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
 /* Your weak motifs in the panel head, a shortcut into the theme filter: one row per
    motif, the theme as a toggle and how often you allowed and missed it beside it. */
@@ -1127,11 +1242,19 @@ button.line-mv:hover { background: var(--raised); color: var(--text); }
 .pz-settings-foot .btn { margin-left: auto; }
 .pz-settings-foot .link-btn { font-size: var(--text-sm); }
 .pz-sess-foot { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-3); flex-wrap: wrap; }
-.pz-count { color: var(--faint); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.pz-count { color: var(--muted); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
 .pz-count.kvs { gap: var(--space-1) var(--space-4); }
 .pz-count .topic { color: var(--muted); font-weight: var(--weight-semibold); }
 /* What happened: a word and a shape (check, cross), never color alone. */
+/* The result as the heading, in the place of "White to move". */
+.pz-result { gap: var(--space-2); }
+.pz-result svg { flex: none; }
+.pz-result.ok { color: var(--c-best-text); }
+.pz-result.bad { color: var(--c-blunder-text); }
+/* Where a puzzle of your own comes from, below its task. */
+.pz-origin { margin-top: var(--space-3); color: var(--text-2); font-size: var(--text-md); }
 .pz-feedback { display: flex; align-items: center; gap: 8px; min-height: 28px; margin-top: var(--space-4); font-size: var(--text-lg); font-weight: var(--weight-bold); color: var(--text-2); }
+.pz-feedback svg { flex: none; } /* beside a long text the icon keeps its size */
 .pz-feedback.ok { color: var(--c-best-text); }
 .pz-feedback.bad { color: var(--c-blunder-text); }
 .pz-feedback.wait { color: var(--muted); font-weight: var(--weight-semibold); }
@@ -1144,20 +1267,20 @@ button.line-mv:hover { background: var(--raised); color: var(--text); }
 .pz-after .why-mv:hover { background: none; }
 .pz-line { font-size: var(--text-lg); font-weight: var(--weight-bold); line-height: 1.5; }
 .pz-from { color: var(--text-2); font-size: var(--text-md); line-height: 1.5; margin-top: var(--space-3); }
+.pz-after .pz-from { margin-top: 0; }
 .history.pz-history { flex-wrap: wrap; }
 .history.pz-history span { flex: 0 0 34px; }
 
 /* Puzzle runs: the mode switch, then clock, solved and lives in one row; nothing else in
    the head while a run is on. Lives are hearts that empty (shape, not only color). */
-.pz-run { display: flex; align-items: flex-end; gap: var(--space-6); margin-top: var(--space-3); }
+.pz-run { display: flex; align-items: flex-end; gap: var(--space-8); margin-top: var(--space-3); }
 .pz-run-stat { display: grid; gap: 2px; }
 .pz-run-stat .label { color: var(--muted); }
-.pz-clock, .pz-score { font: var(--weight-bold) var(--text-xl) / 1 var(--font-num); font-variant-numeric: tabular-nums; color: var(--text); }
+.pz-clock, .pz-score { font: var(--weight-bold) 2.4rem / 1 var(--font-num); font-variant-numeric: tabular-nums; color: var(--text); }
 .pz-clock.low { color: var(--c-blunder-text); }
-.pz-lives { display: inline-flex; gap: 4px; height: var(--text-xl); align-items: center; }
-.pz-lives .on { color: var(--accent-text); }
+.pz-lives { display: inline-flex; gap: 4px; height: 2.4rem; align-items: center; }
+.pz-lives .on { color: var(--text); }
 .pz-lives .off { color: var(--faint); }
-.pz-run-over h2 { margin: 0 0 var(--space-1); font-size: var(--text-lg); }
 .pz-run-over p { margin: 0; }
 .pz-new-best { color: var(--accent-text); }
 /* After a run or set its puzzles are buttons that put one back on the board
@@ -1165,7 +1288,7 @@ button.line-mv:hover { background: var(--raised); color: var(--text); }
 .history.pz-history button { flex: 0 0 34px; height: 34px; padding: 0; border: 0; border-radius: 5px; display: grid; place-items: center; cursor: pointer; }
 .history.pz-history button:hover { box-shadow: inset 0 0 0 1px currentColor; }
 .history.pz-history button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent-text); }
-.pz-replay { margin-bottom: var(--space-2); color: var(--accent-text); font-size: var(--text-sm); font-weight: var(--weight-semibold); }
+.pz-replay { margin-bottom: var(--space-2); color: var(--text-2); font-size: var(--text-sm); font-weight: var(--weight-semibold); }
 .pz-replay-hint { margin-top: var(--space-2); }
 .pz-runs-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-3); }
 .pz-runs-head .ins-spark { margin-bottom: 0; }
@@ -1175,15 +1298,17 @@ button.line-mv:hover { background: var(--raised); color: var(--text); }
 .pz-run-row { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); }
 /* A run's heading: its topic small above its name. */
 .pz-empty h2 .over { font: var(--weight-semibold) var(--text-sm) / 1.4 var(--font-ui); color: var(--muted); letter-spacing: 0; }
-.history .hint, .history .mistake { background: color-mix(in srgb, var(--c-inaccuracy) 16%, transparent); color: var(--c-inaccuracy-text); }
-/* Hint and Solution side by side, Next (or Skip) below at full width. */
-.pz-foot { grid-template-columns: 1fr 1fr; }
-.pz-foot .btn:last-child { grid-column: 1 / -1; }
+.history .hint, .history .mistake { background: color-mix(in srgb, var(--c-inaccuracy) var(--tile-tint), transparent); color: var(--c-inaccuracy-text); }
+/* The buttons share one row as wide as their words need, a second one where they do not fit; the
+   main button takes twice the rest. */
+.pz-foot { display: flex; flex-wrap: wrap; }
+.pz-foot .btn { flex: 1 1 auto; }
+.pz-foot .btn.primary { flex: 2 1 auto; }
 .pz-empty { max-width: 46ch; display: grid; gap: var(--space-3); color: var(--text-2); }
 /* The empty puzzle screen offers the Lichess puzzles in place (like Endgames its tables). */
 .pz-empty .pz-start { margin-top: var(--space-3); padding-top: var(--space-4); border-top: 1px solid var(--line); display: grid; gap: var(--space-3); }
 .pz-empty .pz-start h3 { font: var(--weight-semibold) var(--text-md) / var(--leading-tight) var(--font-ui); color: var(--text); }
-.pz-empty h2 { font: var(--weight-semibold) var(--text-2xl) / var(--leading-tight) var(--font-display); color: var(--text); }
+.pz-empty h2 { font: var(--weight-semibold) var(--text-2xl) / var(--leading-tight) var(--font-ui); color: var(--text); }
 .pz-due { margin-top: var(--space-2); color: var(--muted); font-size: var(--text-md); }
 .pz-notice { color: var(--text-2); font-size: var(--text-sm); }
 .pz-notice .link-btn { font-size: var(--text-sm); }
@@ -1191,12 +1316,12 @@ button.line-mv:hover { background: var(--raised); color: var(--text); }
 .pz-rating { color: var(--muted); font-size: var(--text-sm); }
 .pz-rating b { color: var(--text); font-size: var(--text-md); font-weight: var(--weight-bold); margin-left: 4px; }
 
-/* The panel's title is the switch Puzzles | Endgames in the display face; the one shown
+/* The panel's title is the switch Puzzles | Endgames; the one shown
    in full text color with the Tabs' accent line, the other faint (not color alone). */
-.pz-cats { display: flex; align-items: baseline; gap: var(--space-5); }
+.pz-cats { display: flex; align-items: baseline; gap: var(--space-6); }
 .pz-cats [role="tab"] {
   position: relative; border: 0; background: none; padding: 0 0 6px;
-  font: var(--weight-semibold) var(--text-2xl) / var(--leading-tight) var(--font-display); letter-spacing: var(--tracking-display);
+  font: var(--weight-semibold) var(--text-lg) / var(--leading-tight) var(--font-ui); letter-spacing: -0.015em;
   color: var(--faint); cursor: pointer;
 }
 .pz-cats [role="tab"]:hover { color: var(--text-2); }
@@ -1226,20 +1351,20 @@ button.line-mv:hover { background: var(--raised); color: var(--text); }
   display: grid; grid-template-columns: 22px 1fr auto; align-items: center; gap: var(--space-3);
 }
 .eg-drills button:hover { background: var(--raised); color: var(--text); }
-.eg-drills button[aria-current="true"] { background: var(--accent-soft); color: var(--text); box-shadow: inset 3px 0 0 var(--accent-text); }
+.eg-drills button[aria-current="true"] { background: var(--accent-soft); color: var(--text); }
 .eg-drills button:disabled { color: var(--faint); cursor: default; background: none; }
 .eg-drill-name { font-size: var(--text-md); font-weight: var(--weight-semibold); line-height: 1.3; }
 /* The topic once over its group of drills ("Rook v pawn" over its eight drills). */
 .eg-drills .eg-group { padding: var(--space-3) var(--space-3) 2px; color: var(--faint); font-size: var(--text-xs); font-weight: var(--weight-bold); }
 .eg-drills .eg-group:first-child { padding-top: 0; }
 .eg-drill-meta { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--muted); font-size: var(--text-sm); white-space: nowrap; }
-.eg-goal { min-width: 3.2em; text-align: right; color: var(--faint); font-size: var(--text-xs); font-weight: var(--weight-bold); letter-spacing: var(--tracking-caps); text-transform: uppercase; }
-.eg-tag { padding: 1px 7px; border-radius: var(--radius-pill); background: var(--raised); color: var(--text-2); font-size: var(--text-xs); font-weight: var(--weight-bold); }
+.eg-goal { min-width: 3.2em; text-align: right; color: var(--muted); font-size: var(--text-xs); font-weight: var(--weight-medium); }
+.eg-tag { color: var(--text); font-size: var(--text-xs); font-weight: var(--weight-bold); }
 .eg-res { width: 22px; height: 22px; border-radius: 4px; display: grid; place-items: center; }
 .eg-res.none { box-shadow: inset 0 0 0 1px var(--line-strong); }
-.eg-res.solved { background: color-mix(in srgb, var(--c-best) 16%, transparent); color: var(--c-best-text); }
-.eg-res.failed { background: color-mix(in srgb, var(--c-blunder) 16%, transparent); color: var(--c-blunder-text); }
-.eg-res.hint, .eg-res.mistake { background: color-mix(in srgb, var(--c-inaccuracy) 16%, transparent); color: var(--c-inaccuracy-text); }
+.eg-res.solved { background: color-mix(in srgb, var(--c-best) var(--tile-tint), transparent); color: var(--c-best-text); }
+.eg-res.failed { background: color-mix(in srgb, var(--c-blunder) var(--tile-tint), transparent); color: var(--c-blunder-text); }
+.eg-res.hint, .eg-res.mistake { background: color-mix(in srgb, var(--c-inaccuracy) var(--tile-tint), transparent); color: var(--c-inaccuracy-text); }
 .eg-res svg { width: 14px; height: 14px; }
 
 /* =========================== Insights ===========================
@@ -1247,21 +1372,31 @@ button.line-mv:hover { background: var(--raised); color: var(--text); }
  * the --chart-* tokens; a result color never stands without its letter, count or fixed order.
  * No cards or tiles: numbers sit in rows divided by hairlines. */
 .ins { height: 100%; overflow-y: auto; }
-.ins-wrap { max-width: 1040px; margin: 0 auto; padding: var(--space-6) var(--space-8) var(--space-12); }
+.ins-wrap { max-width: calc(1080px + 2 * var(--space-8)); margin: 0 auto; padding: var(--space-6) var(--space-8) var(--space-12); }
 .ins-head { display: grid; gap: var(--space-3); padding-bottom: var(--space-3); }
-.ins-head h1 { font: var(--weight-semibold) var(--text-2xl) / var(--leading-tight) var(--font-display); letter-spacing: var(--tracking-display); }
-.ins-filters { margin-top: var(--space-2); max-width: 40rem; }
-.ins-coverage { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-4); color: var(--muted); font-size: var(--text-md); }
+.ins-head h1 { font: var(--weight-semibold) var(--text-2xl) / var(--leading-tight) var(--font-ui); }
+/* The title, the period and the Filters button in one row; own dates in a row below. */
+.ins-bar { position: relative; display: flex; align-items: center; gap: var(--space-6); }
+.ins-bar .opts.inline { grid-auto-columns: auto; margin-left: auto; }
+.ins-bar .opts.inline button { padding: 0 10px; }
+.ins-pop { left: auto; right: 0; top: calc(100% + var(--space-2)); }
+.ins-dates { display: flex; justify-content: flex-end; align-items: center; gap: var(--space-2); color: var(--muted); }
+.ins-dates .field { width: 11rem; height: 34px; font-size: var(--text-sm); }
+@media (max-width: 1199px) {
+  .ins-bar { gap: var(--space-3); }
+  .ins-bar .opts.inline button { padding: 0 7px; }
+}
+.ins-coverage { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); color: var(--muted); font-size: var(--text-md); }
 .ins-coverage b { color: var(--text-2); font-weight: var(--weight-bold); }
-.ins-coverage .note, .ins-coverage.note { color: var(--faint); font-size: var(--text-sm); }
+.ins-coverage .note, .ins-coverage.note { color: var(--muted); font-size: var(--text-sm); }
 .ins-tabs { border-bottom: 1px solid var(--line); }
 .ins-panel { padding: var(--space-5) 0 var(--space-6); transition: opacity var(--dur-fast) ease; }
 .ins-panel.loading { opacity: 0.6; }
-.ins-sub-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4); margin: var(--space-8) 0 var(--space-3); }
+.ins-sub-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4); margin: var(--space-6) 0 var(--space-3); }
 .ins-panel > .ins-sub-head:first-child { margin-top: var(--space-2); }
-.ins-sub-head .label { color: var(--muted); }
+.ins-sub-head .label { font-size: var(--text-md); font-weight: var(--weight-semibold); color: var(--text); }
 /* An aside's parts (a hint, a count, a link) are set apart by space, never by "·". */
-.ins-sub-head .aside { display: inline-flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: 0 var(--space-3); color: var(--faint); font-size: var(--text-sm); text-align: right; }
+.ins-sub-head .aside { display: inline-flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: 0 var(--space-3); color: var(--muted); font-size: var(--text-sm); text-align: right; }
 .ins-sub-head .aside.kvs .count b { color: var(--muted); }
 .ins .faint { color: var(--faint); }
 .ins-num { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
@@ -1274,7 +1409,7 @@ button.line-mv:hover { background: var(--raised); color: var(--text); }
 .ins-stat:first-child { padding-left: 0; border-left: 0; }
 .ins-stat-label {
   display: block; border: 0; background: none; padding: 0; margin-bottom: var(--space-2);
-  font-size: var(--text-xs); font-weight: var(--weight-bold); letter-spacing: var(--tracking-caps); text-transform: uppercase; color: var(--muted);
+  font-size: var(--text-xs); font-weight: var(--weight-bold); color: var(--muted);
 }
 button.ins-stat-label { cursor: pointer; }
 button.ins-stat-label:hover { color: var(--accent-text); }
@@ -1292,8 +1427,8 @@ button.cat { border: 0; background: none; cursor: pointer; }
 button.cat:hover { color: var(--accent-text); box-shadow: inset 0 0 0 1px currentColor; }
 button.cat:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
 .ins-spark { overflow: visible; flex: none; margin-bottom: 4px; }
-.ins-spark path { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.ins-spark circle { fill: var(--accent); stroke: var(--bg); stroke-width: 2; }
+.ins-spark path { fill: none; stroke: var(--text-2); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ins-spark circle { fill: var(--text-2); stroke: var(--bg); stroke-width: 2; }
 
 /* The last games: colored squares with their letter; runs of one result sit together as a
    block, so streaks stand out. */
@@ -1331,21 +1466,18 @@ button.cat:focus-visible { outline: 2px solid var(--focus-ring); outline-offset:
 .ins-counts { color: var(--muted); white-space: nowrap; }
 .ins-counts.kvs { display: inline-flex; flex-wrap: nowrap; gap: 0 var(--space-2); }
 .ins-counts.kvs .count b { margin-right: 2px; }
-.ins-tag {
-  margin-left: var(--space-2); font-size: var(--text-2xs); font-weight: var(--weight-bold); letter-spacing: 0.04em; text-transform: uppercase;
-  color: var(--faint); border: 1px solid var(--line); border-radius: var(--radius-pill); padding: 1px 7px;
-}
+.ins-tag { margin-left: var(--space-2); font-size: var(--text-2xs); font-weight: var(--weight-medium); color: var(--muted); }
 
 /* Tables: rows open their games. */
 .ins-table { width: 100%; border-collapse: collapse; font-size: var(--text-md); }
-.ins-table th { text-align: left; font-size: var(--text-xs); font-weight: var(--weight-bold); letter-spacing: var(--tracking-caps); text-transform: uppercase; color: var(--faint); padding: 0 var(--space-3) var(--space-2) 0; white-space: nowrap; }
+.ins-table th { text-align: left; font-size: var(--text-xs); font-weight: var(--weight-bold); color: var(--faint); padding: 0 var(--space-3) var(--space-2) 0; white-space: nowrap; }
 .ins-table th.r, .ins-table td.r { text-align: right; }
 .ins-table td { padding: 9px var(--space-3) 9px 0; border-top: 1px solid var(--line); vertical-align: middle; }
 .ins-table td.nowrap { white-space: nowrap; }
 /* The opening's name keeps room in narrow windows; the "few games" tag goes under the score instead. */
 .ins-table td.name { min-width: 11em; }
 .ins-table td.score .ins-tag { display: inline-block; margin-top: 2px; }
-.ins-table tr.group td { border-top: 0; padding-top: var(--space-5); padding-bottom: var(--space-1); font-size: var(--text-xs); font-weight: var(--weight-bold); letter-spacing: var(--tracking-caps); text-transform: uppercase; color: var(--faint); }
+.ins-table tr.group td { border-top: 0; padding-top: var(--space-5); padding-bottom: var(--space-1); font-size: var(--text-xs); font-weight: var(--weight-bold); color: var(--faint); }
 .ins-table tr.row { cursor: pointer; }
 .ins-table tr.row.empty { cursor: default; color: var(--faint); }
 .ins-table tr.row:not(.empty):hover td { background: color-mix(in srgb, var(--raised) 55%, transparent); }
@@ -1366,10 +1498,10 @@ button.cat:focus-visible { outline: 2px solid var(--focus-ring); outline-offset:
 .ins-chart { width: 100%; height: auto; display: block; overflow: visible; }
 .ins-chart .grid { stroke: var(--line); stroke-width: 1; }
 .ins-chart .tick { fill: var(--faint); font: var(--weight-medium) 11px var(--font-ui); font-variant-numeric: tabular-nums; }
-.ins-chart .curve { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ins-chart .curve { fill: none; stroke: var(--text-2); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .ins-chart .curve.early { stroke: var(--chart-dot); stroke-width: 1.5; stroke-dasharray: 3 3; }
 .ins-chart .early-label { font-style: italic; }
-.ins-chart .end { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+.ins-chart .end { fill: var(--text-2); stroke: var(--surface); stroke-width: 2; }
 .ins-chart .end-label { fill: var(--text); font: var(--weight-bold) 12px var(--font-ui); font-variant-numeric: tabular-nums; }
 .ins-chart .end-sub { fill: var(--muted); font: var(--weight-medium) 11px var(--font-ui); }
 
@@ -1381,7 +1513,7 @@ button.cat:focus-visible { outline: 2px solid var(--focus-ring); outline-offset:
 /* Accuracy over time: a dot per game (one step per game), the running mean in the accent. */
 .ins-chart-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); margin-bottom: var(--space-3); }
 .ins-legend .key-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--chart-dot); display: inline-block; }
-.ins-legend .key-line { width: 18px; height: 0; border-top: 2px solid var(--accent); display: inline-block; }
+.ins-legend .key-line { width: 18px; height: 0; border-top: 2px solid var(--text-2); display: inline-block; }
 .ins-chart g[role="button"] { cursor: pointer; outline: none; }
 .ins-chart .hit { fill: transparent; }
 .ins-chart .pt { fill: var(--chart-dot); stroke: var(--surface); stroke-width: 1.5; opacity: 0.75; transition: opacity var(--dur-fast) ease; }
@@ -1435,9 +1567,9 @@ button.cat:focus-visible { outline: 2px solid var(--focus-ring); outline-offset:
 .ins-finding.quiet { color: var(--muted); font-size: var(--text-base); }
 .ins-finding + .ins-sub-head { margin-top: var(--space-6); }
 
-/* The overview's biggest issues: flat blocks with a hairline and an accent top rule, no shadow. */
+/* The overview's biggest issues: flat blocks with a hairline, no shadow. */
 .ins-issues { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); }
-.ins-issue { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4) var(--space-5); border: 1px solid var(--line); border-top: 2px solid var(--accent-text); border-radius: 0 0 var(--radius-md) var(--radius-md); }
+.ins-issue { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4) var(--space-5); border: 1px solid var(--line); border-radius: var(--radius-md); }
 .ins-issue-n { font: var(--weight-bold) var(--text-xl) / 1 var(--font-num); font-variant-numeric: tabular-nums; color: var(--faint); }
 .ins-issue h3 { margin: 0; font-size: var(--text-lg); font-weight: var(--weight-bold); }
 .ins-issue p { margin: 0; color: var(--text-2); line-height: var(--leading-body); flex: 1; }
@@ -1448,8 +1580,9 @@ button.cat:focus-visible { outline: 2px solid var(--focus-ring); outline-offset:
 /* Small boards of positions from the user's games; the board opens the review at the move. */
 .ins-mboards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-5) var(--space-4); }
 .ins-mb { margin: 0; min-width: 0; }
-.ins-mb-board { display: block; cursor: pointer; border-radius: var(--board-radius); }
-.ins-mb-board:hover, .ins-mb-board:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+.ins-mb-board { display: block; cursor: pointer; }
+.ins-mb-board:focus-visible { outline: none; }
+.ins-mb-board:hover .board-wrap, .ins-mb-board:focus-visible .board-wrap { outline: 2px solid var(--accent-text); outline-offset: 2px; }
 .ins-mb figcaption { display: grid; gap: 1px; margin-top: var(--space-2); font-size: var(--text-sm); color: var(--text-2); }
 .ins-mb .who { display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; white-space: nowrap; }
 .ins-mb .who .opp { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: var(--weight-semibold); }
@@ -1467,10 +1600,9 @@ button.cat:focus-visible { outline: 2px solid var(--focus-ring); outline-offset:
 .ins-legend .key-line.against { border-top-color: var(--chart-against); }
 .ins-legend .key-line.for { border-top: 2px dashed var(--chart-for); }
 
-/* The game list showing a selection from Insights. */
-.sel-chip { max-width: 100%; }
-.sel-chip b { color: var(--text); font-weight: var(--weight-bold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sel-chip .dim { white-space: nowrap; margin-left: var(--space-2); }
+/* The game list showing a selection from Insights: what was picked, beside the way back. */
+.sel-line { color: var(--muted); font-size: var(--text-md); }
+.sel-line b { color: var(--text); }
 .ins-table td.name .sub.indent { padding-left: 22px; }
 .ins-running { color: var(--text-2); font-weight: var(--weight-semibold); }
 .ins-running .dim { margin-left: var(--space-2); }
@@ -1481,28 +1613,35 @@ button.cat:focus-visible { outline: 2px solid var(--focus-ring); outline-offset:
  * opening sits beside the board with its text, its line and Learn this.
  * ===================================================================================== */
 
-.op .board-col { width: min(100%, calc(100vh - 96px)); }
+.op .board-col { --above: 96px; --beside: 0px; }
 .op .stage { padding-top: var(--space-4); padding-bottom: var(--space-4); }
 .op-panel { overflow: hidden; }
+/* A small window (Puzzles, Endgames, Openings), as in the review: a narrower panel, a bigger board. */
+@media (max-width: 1199px) {
+  .screen:is(.pz, .op) { grid-template-columns: minmax(0, 1fr) clamp(340px, 22.7rem, 40vw); }
+  :is(.pz, .op) .stage { padding-inline: var(--space-4); }
+  .pz-panel :is(.section, .panel-head, .rv-foot, .pz-settings), .op-panel :is(.section, .rv-foot) { padding-inline: var(--space-4); }
+  .pz-settings .opts { grid-auto-columns: auto; }
+}
 .op-path-tools { margin-left: auto; margin-right: -8px; flex: none; display: flex; }
 
 /* ---------- The page ---------- */
 .lib-page { height: 100%; overflow-y: auto; }
-.lib-wrap { max-width: 1120px; margin: 0 auto; padding: var(--space-6) var(--space-8) var(--space-12); }
-.lib-head { display: flex; align-items: center; gap: var(--space-8); flex-wrap: wrap; }
-.lib-head h1 { font: var(--weight-semibold) var(--text-2xl) / var(--leading-tight) var(--font-display); letter-spacing: var(--tracking-display); }
+.lib-wrap { max-width: 1692px; margin: 0 auto; padding: var(--space-6) var(--space-8) var(--space-12); }
+.lib-head { display: flex; align-items: center; gap: var(--space-6); }
+.lib-head h1 { flex: none; font: var(--weight-semibold) var(--text-2xl) / var(--leading-tight) var(--font-ui); }
 .lib-head .tabs { align-self: stretch; align-items: center; }
-.lib-head .opts { margin-left: auto; }
+.lib-head .opts { flex: none; margin-left: auto; }
 /* A count in a tab (lines due). */
 .tab-count { margin-left: 6px; padding: 0 6px; border-radius: var(--radius-pill); background: var(--accent-soft); color: var(--accent-text); font-size: var(--text-xs); font-weight: var(--weight-heavy); }
-.lib-search { margin-top: var(--space-6); max-width: 420px; }
+.lib-search { flex: 1 1 160px; max-width: 360px; }
 .lib-search .search { max-width: none; }
 
 /* ---------- Library: the grid ----------
  * Plain headings by the first move; a card is a small board and the name, nothing else. Flat:
  * no frame, no shadow; hover underlines the name, focus rings the board. */
-.lib-h { margin-top: var(--space-8); font: var(--weight-semibold) var(--text-lg) / var(--leading-tight) var(--font-display); color: var(--text-2); }
-.lib-grid { margin-top: var(--space-3); display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: var(--space-5) var(--space-4); }
+.lib-h { margin-top: var(--space-6); font: var(--weight-semibold) var(--text-lg) / var(--leading-tight) var(--font-ui); color: var(--text-2); }
+.lib-grid { margin-top: var(--space-3); display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: var(--space-4); }
 .lib-card { display: grid; align-content: start; gap: var(--space-2); min-width: 0; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; color: var(--text-2); font: inherit; }
 .lib-card .board-wrap { border-radius: var(--radius-sm); }
 .lib-card .board-wrap cg-board { border-radius: var(--radius-sm); cursor: pointer; }
@@ -1515,7 +1654,7 @@ button.cat:focus-visible { outline: 2px solid var(--focus-ring); outline-offset:
 
 /* ---------- One opening (beside the board) ---------- */
 .lib-back { margin-left: -10px; color: var(--muted); }
-.lib-title { margin-top: var(--space-3); font: var(--weight-semibold) var(--text-2xl) / var(--leading-tight) var(--font-display); letter-spacing: var(--tracking-display); color: var(--text); }
+.lib-title { margin-top: var(--space-3); font: var(--weight-semibold) var(--text-2xl) / var(--leading-tight) var(--font-ui); color: var(--text); }
 .lib-text { margin-top: var(--space-3); color: var(--text-2); font-size: var(--text-md); line-height: var(--leading-body); }
 .lib-text.none { color: var(--muted); }
 .lib-line-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 32px; }
@@ -1529,12 +1668,11 @@ button.cat:focus-visible { outline: 2px solid var(--focus-ring); outline-offset:
 .lib-moves button.mine { color: var(--text); font-weight: var(--weight-bold); }
 .lib-moves button:hover { background: var(--raised); }
 .lib-moves button[aria-current="true"] { background: var(--accent-soft); color: var(--text); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent); }
-.lib-learn { margin-top: var(--space-4); display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-3); }
-.lib-learn .btn.primary { gap: 6px; }
-.lib-learned { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); font-size: var(--text-md); font-weight: var(--weight-semibold); }
+/* Learn now and Add to my list (or: on your list, Remove) at the foot of the panel, always in sight. */
+.lib-foot { display: flex; align-items: center; gap: var(--space-2); }
+.lib-foot .btn { flex: 1 1 auto; }
+.lib-learned { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; color: var(--text-2); font-size: var(--text-md); font-weight: var(--weight-semibold); }
 .lib-learned svg { color: var(--c-best-text); }
-.lib-link { padding: 4px 0; border: 0; background: none; cursor: pointer; color: var(--accent-text); font: inherit; font-size: var(--text-sm); font-weight: var(--weight-bold); }
-.lib-link:hover { text-decoration: underline; }
 /* Variations: a disclosure, closed by default; a name with several lines opens them below it. */
 .lib-vars > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: var(--space-2); color: var(--text-2); font-weight: var(--weight-bold); font-size: var(--text-md); }
 .lib-vars > summary::-webkit-details-marker { display: none; }
@@ -1548,7 +1686,7 @@ button.cat:focus-visible { outline: 2px solid var(--focus-ring); outline-offset:
   display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3);
 }
 .lib-row:hover { background: var(--raised); color: var(--text); }
-.lib-row[aria-current="true"] { background: var(--accent-soft); color: var(--text); box-shadow: inset 3px 0 0 var(--accent-text); }
+.lib-row[aria-current="true"] { background: var(--accent-soft); color: var(--text); }
 .lib-row.sub { padding-left: var(--space-6); color: var(--muted); font-size: var(--text-sm); }
 .lib-row .n { color: var(--faint); font-size: var(--text-sm); flex: none; }
 @media (prefers-reduced-motion: reduce) { .lib-vars > summary svg { transition: none; } }
@@ -1556,12 +1694,12 @@ button.cat:focus-visible { outline: 2px solid var(--focus-ring); outline-offset:
 /* ---------- Train: the list ----------
  * How many are due and the button; then the lines: side, name, when. */
 /* Train keeps the Library's frame (the same width and left edge, so the header stays put); only its content is narrower. */
-.tr-wrap > :not(.lib-head) { max-width: 640px; }
+.tr-wrap > :not(.lib-head, .page-empty) { max-width: 640px; }
 .tr-top { margin-top: var(--space-8); display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
-.tr-due-count { display: inline-flex; align-items: center; gap: var(--space-2); font: var(--weight-semibold) var(--text-2xl) / 1 var(--font-display); color: var(--text); }
+.tr-due-count { display: inline-flex; align-items: center; gap: var(--space-2); font: var(--weight-semibold) var(--text-2xl) / 1 var(--font-ui); color: var(--text); }
 .tr-due-count .info { border: 0; background: none; padding: 2px; color: var(--faint); cursor: help; display: inline-grid; }
 .tr-due-count .info:hover, .tr-due-count .info:focus-visible { color: var(--text-2); }
-.tr-top .btn { height: 48px; padding: 0 24px; font-size: var(--text-lg); gap: 8px; }
+.tr-top .btn { padding: 0 24px; gap: 8px; }
 .tr-top .btn.primary[disabled] { background: var(--raised); border-color: var(--line); color: var(--muted); cursor: default; }
 .tr-note { margin-top: var(--space-3); color: var(--faint); font-size: var(--text-sm); }
 .tr-list { list-style: none; margin: var(--space-6) 0 0; padding: 0; border-top: 1px solid var(--line); }
@@ -1580,14 +1718,12 @@ button.cat:focus-visible { outline: 2px solid var(--focus-ring); outline-offset:
 .tr-list li > button:first-child { padding-block: 6px; }
 .tr-list .when { flex: none; display: grid; justify-items: end; gap: 1px; text-align: right; line-height: 1.2; }
 .tr-list .when .next { color: var(--text-2); font-size: var(--text-sm); font-weight: var(--weight-semibold); }
-.tr-list .when .next.now { color: var(--accent-text); font-weight: var(--weight-bold); }
+.tr-list .when .next.now { color: var(--text); font-weight: var(--weight-bold); }
 .tr-list .when .last { color: var(--faint); font-size: var(--text-xs); }
 /* Each row plays its line; the small book beside it opens the line in the Library (Remove is there). */
 .tr-list li > button:first-child { flex: 1; min-width: 0; }
 .tr-list button.tr-show { flex: none; width: auto; padding: 0 var(--space-3); color: var(--faint); }
 .tr-list button.tr-show:hover { color: var(--text); }
-.tr-empty { margin-top: var(--space-8); color: var(--muted); font-size: var(--text-md); line-height: var(--leading-body); max-width: 52ch; }
-.tr-open { margin-top: var(--space-4); }
 
 /* ---------- The line's side and your answer ----------
  * A small side square before every line (the side that chooses it) in the variations, the
@@ -1598,50 +1734,67 @@ button.cat:focus-visible { outline: 2px solid var(--focus-ring); outline-offset:
 /* Your answer: the move added after the other side's last move, with its small tag. */
 .lib-moves button.answer { box-shadow: inset 0 -2px 0 var(--accent-text); border-radius: var(--radius-xs) var(--radius-xs) 0 0; }
 .lib-moves button.answer[aria-current="true"] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent), inset 0 -2px 0 var(--accent-text); }
-.lib-answer { margin-left: 6px; color: var(--accent-text); font-size: var(--text-xs); font-weight: var(--weight-bold); letter-spacing: var(--tracking-caps); text-transform: uppercase; }
+.lib-answer { margin-left: 6px; color: var(--accent-text); font-size: var(--text-xs); font-weight: var(--weight-bold); }
 
 /* ---------- The drill (beside the board) ----------
  * The puzzle prompt with a large side square; one card per move of yours in the line (in one
- * row: solved, after a mistake, with a hint, shown, now, still to come); the feedback; the moves
+ * row, a second one when the moves do not fit: solved, after a mistake, with a hint, shown, now, still to come); the feedback; the moves
  * so far: yours bold, the line's other moves faint, Stockfish's in italics. */
 .tr-name { margin-top: var(--space-3); }
 .tr-name .dim { margin-top: 2px; }
-.history.tr-cards { flex-wrap: nowrap; }
-.history.tr-cards span { flex: 1 1 0; min-width: 0; padding: 0 2px; overflow: hidden; white-space: nowrap; }
+.history.tr-cards { flex-wrap: wrap; }
+.history.tr-cards span { flex: 1 1 0; min-width: max-content; padding: 0 2px; white-space: nowrap; }
 .history.tr-cards .pending { box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--faint); }
 .tr-moves { margin-top: var(--space-4); color: var(--text-2); font-size: var(--text-md); line-height: 1.7; }
 .tr-moves .auto { color: var(--faint); }
 .tr-moves .mine { color: var(--text); font-weight: var(--weight-bold); }
 .tr-moves .engine { color: var(--muted); font-style: italic; }
-.tr-moves .now { color: var(--accent-text); font-weight: var(--weight-heavy); }
 .tr-foot { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 .tr-foot .btn { flex: 1; }
 .tr-foot .btn.tr-next { flex: 2; gap: var(--space-3); }
 .tr-next .due { font-weight: var(--weight-medium); opacity: 0.75; }
 
-/* ---------- Opening lessons (docs/opening-lessons-plan.md) ---------- */
-/* The two steps of a lesson, the current one in the accent. */
-.lesson-steps { display: flex; gap: var(--space-3); margin: var(--space-3) 0 0; padding: 0; list-style: none; font-size: var(--text-sm); color: var(--faint); }
+/* ---------- Opening lessons ---------- */
+/* The steps of a lesson, each a way to go there; the current one stands out. */
+/* Back and the steps in one row, below it the opening's name and how far the lesson is. */
+.lesson-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.lesson-name { margin-top: var(--space-3); display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); color: var(--muted); font-size: var(--text-sm); }
+.lesson-name h1 { font: var(--weight-semibold) var(--text-md) / 1.3 var(--font-ui); color: var(--text-2); }
+.lesson-name span { flex: none; }
+.lesson-steps { display: flex; gap: 2px; margin: 0; padding: 0; list-style: none; font-size: var(--text-sm); color: var(--muted); }
 .lesson-steps li[aria-current="step"] { color: var(--text); font-weight: var(--weight-semibold); }
-.lesson-steps li + li::before { content: ""; display: inline-block; width: 5px; height: 5px; margin-right: var(--space-3); border-radius: 50%; background: var(--line-strong); vertical-align: middle; }
-.lesson-count { margin-top: var(--space-2); color: var(--faint); font-size: var(--text-sm); }
+.lesson-steps button { padding: 5px 9px; border-radius: var(--radius-sm); border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.lesson-steps li[aria-current="step"] button { background: var(--accent-soft); }
+.lesson-steps button:hover:not(:disabled) { color: var(--text); }
+.lesson-steps button:disabled { cursor: default; }
+.lesson-steps button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+.lesson-task { margin-top: var(--space-4); font: var(--weight-semibold) var(--text-xl) / 1.3 var(--font-ui); }
 .lesson-move { margin-top: var(--space-4); display: flex; align-items: baseline; gap: var(--space-3); }
 .lesson-san { font: var(--weight-semibold) var(--text-2xl) / 1 var(--font-ui); font-variant-numeric: tabular-nums; }
 .lesson-who { color: var(--muted); font-size: var(--text-sm); }
 .lesson-start { margin-top: var(--space-4); color: var(--muted); font-size: var(--text-md); }
 .lesson-why { margin-top: var(--space-3); }
 .lesson-moves { margin-top: var(--space-5); }
-.lesson-moves button.ahead { opacity: 0.45; }
+.lib-moves button.ahead { color: var(--faint); font-weight: var(--weight-medium); }
 .lesson-note { margin-top: var(--space-4); color: var(--faint); font-size: var(--text-sm); max-width: 52ch; }
 .lesson-foot { display: flex; align-items: center; gap: var(--space-2); }
-.lesson-skip { margin-left: auto; font-size: var(--text-sm); }
+.lesson-foot .btn { flex: 1 1 auto; }
+.lesson-foot .btn:first-child { flex: 0 0 auto; }
+.lesson-foot .btn.primary { flex: 2 1 auto; }
+.op-panel .pz-due { color: var(--text-2); }
+.lesson-careful { margin-top: var(--space-4); padding: var(--space-3) var(--space-4); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); color: var(--text-2); font-size: var(--text-md); line-height: 1.5; }
+.lesson-careful strong { display: block; color: var(--text); font-weight: var(--weight-semibold); }
+.lesson-more { margin: var(--space-5) 0 var(--space-2); color: var(--faint); font-size: var(--text-sm); }
+.lesson-h { margin-top: var(--space-6); font: var(--weight-semibold) var(--text-lg) / 1.25 var(--font-ui); }
+.lib-rows.what-if .lib-row-name { display: inline-flex; align-items: center; gap: var(--space-2); font-variant-numeric: tabular-nums; }
+.lib-rows.what-if svg { color: var(--c-best-text); }
 .lesson-ask { margin-top: var(--space-4); color: var(--text-2); font-size: var(--text-md); line-height: 1.5; }
 
-/* ---------- Opening explorer (docs/opening-explorer-plan.md) ---------- */
+/* ---------- Opening explorer ---------- */
 .ex { margin-top: var(--space-4); border-top: 1px solid var(--line); padding-top: var(--space-3); }
 .ex-head { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; min-height: 28px; }
-.ex-title { margin-right: auto; font-size: var(--text-xs); font-weight: var(--weight-bold); letter-spacing: var(--tracking-caps); text-transform: uppercase; color: var(--faint); }
-.ex-select { font: inherit; font-size: var(--text-sm); color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 2px 6px; }
+.ex-title { margin-right: auto; font-size: var(--text-sm); font-weight: var(--weight-bold); color: var(--text-2); }
+.ex-select { font: inherit; font-size: var(--text-sm); color: var(--text); background: var(--bg); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); padding: 2px 6px; }
 .ex-note { margin-top: var(--space-2); color: var(--muted); font-size: var(--text-md); line-height: 1.5; }
 .ex-note.fallback { color: var(--text-2); }
 .ex-note.ex-error { color: var(--status-error); }
@@ -1649,8 +1802,10 @@ button.cat:focus-visible { outline: 2px solid var(--focus-ring); outline-offset:
 .ex-table { width: 100%; border-collapse: collapse; margin-top: var(--space-2); font-size: var(--text-md); }
 .ex-table td { padding: 4px 0; border-bottom: 1px solid var(--line); vertical-align: middle; }
 .ex-san { width: 92px; font-weight: var(--weight-semibold); white-space: nowrap; }
-.ex-table tr.is-mark .ex-san { color: var(--accent-text); }
-.ex-tag { margin-left: 5px; font-size: var(--text-xs); font-weight: var(--weight-bold); color: var(--accent-text); }
+.ex-table tr.is-mark td { background: var(--accent-soft); }
+.ex-table tr.is-mark .ex-san { font-weight: var(--weight-bold); }
+.ex-table tr.is-mark .ex-n { color: var(--text-2); }
+.ex-tag { margin-left: 5px; font-size: var(--text-xs); font-weight: var(--weight-bold); color: var(--text); }
 .ex-pct { width: 44px; text-align: right; color: var(--text-2); padding-right: 10px !important; }
 .ex-n { width: 52px; text-align: right; color: var(--faint); font-size: var(--text-sm); padding-right: 10px !important; }
 .ex-bar { display: flex; gap: 1px; padding: 1px; height: 16px; border-radius: 3px; overflow: hidden; background: var(--wdl-edge); font-size: 10px; line-height: 14px; font-weight: var(--weight-bold); }
@@ -1659,8 +1814,8 @@ button.cat:focus-visible { outline: 2px solid var(--focus-ring); outline-offset:
 .ex-bar .w { background: var(--wdl-white); color: var(--wdl-white-text); }
 .ex-bar .d { background: var(--wdl-draw); color: var(--wdl-draw-text); }
 .ex-bar .b { background: var(--wdl-black); color: var(--wdl-black-text); }
-.ex-toggle { display: inline-flex; align-items: center; gap: 4px; padding: 2px 0; border: 0; background: none; cursor: pointer; font: inherit; font-size: var(--text-xs); font-weight: var(--weight-bold); letter-spacing: var(--tracking-caps); text-transform: uppercase; color: var(--faint); }
-.ex-toggle:hover { color: var(--text-2); }
+.ex-toggle { display: inline-flex; align-items: center; gap: 4px; padding: 2px 0; border: 0; background: none; cursor: pointer; font: inherit; font-size: var(--text-sm); font-weight: var(--weight-bold); color: var(--text-2); }
+.ex-toggle:hover { color: var(--text); }
 .ex-toggle svg { transition: transform var(--dur-fast) var(--ease-out); }
 .ex-toggle[aria-expanded="true"] svg { transform: rotate(90deg); }
 .ex-missing { color: var(--muted); font-size: var(--text-sm); }

@@ -3,17 +3,55 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { MoveIdea } from "./lesson";
+import type { DeviationId } from "./whatIf.svelte";
+import type { Idea, MoveIdea } from "./lesson";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 
 export type Platform = "chesscom" | "lichess";
-/** An opening lesson (docs/opening-lessons-plan.md). */
+/** An opening lesson. */
 export interface Lesson {
   side: Side;
   uci: string[];
   ideas: MoveIdea[];
+  /** What opponents often play instead of the lesson's move, the most frequent first. */
+  deviations: Deviation[];
+}
+
+/** One move of the opponent off the lesson's line, with your answer (moves in UCI). */
+/** A move of yours that leads into a position a lesson teaches: always right. */
+export interface Lead {
+  by: string;
+  /** The moves up to that position; none when it is reached at once. */
+  then: string[];
+  /** The opening it leads into; null for the way back into the same lesson. */
+  name: string | null;
+  /** Right, but the explained answer is clearly stronger. */
+  weaker: boolean;
+}
+
+export interface Deviation {
+  id: DeviationId;
+  /** The lesson's moves up to there. */
+  before: string[];
+  their: string;
+  /** The answer that is explained. */
+  answer: string;
+  /** The other good answers, as right as the explained one. */
+  good: string[];
+  /** Playable, but there is a stronger move. */
+  playable: string[];
+  /** Moves to avoid there: often the lesson's own next one. */
+  avoid: string[];
+  /** How it may go on after the answer. */
+  more: string[];
+  /** Of 100 games that start with the lesson's first moves, how many leave it here. */
+  share: number;
+  /** Your moves that lead into a lesson, this one or another opening's. */
+  leads: Lead[];
+  /** Right as moves of the opening itself, though the explained answer is stronger. */
+  own: string[];
 }
 
 /** Play's keys: Ctrl+Shift+F, F11, and Esc in full screen. */
@@ -24,6 +62,9 @@ export type Theme = "system" | "light" | "dark";
 
 /** The voice of the review's explanations. */
 export type Voice = "standard" | "burl" | "mila";
+
+/** When the review shows the engine's best move (Settings → Review). */
+export type BestMove = "click" | "now";
 
 export interface Settings {
   onboarded: boolean;
@@ -73,6 +114,8 @@ export interface Settings {
   review: {
     /** Who speaks in the explanations: no coach (the standard sentences), Burl or Mila. */
     voice: Voice;
+    /** "click": the engine's best move hidden until asked for (B); "now": shown at once. */
+    best_move: BestMove;
   };
   endgames: {
     /** A folder with Syzygy tables you already have, read along with the downloaded ones. */
@@ -367,11 +410,24 @@ export interface FilterOptions {
   computers: boolean;
 }
 
+/** Games whose only rating is an earlier one (another model or other settings). */
+export interface OutdatedGames {
+  games: number;
+  /** Those the background analysis will take without being asked again. */
+  waiting: number;
+  /** Milliseconds to rate them all again; null without a measured speed. */
+  ms: number | null;
+}
+
 export interface InsightsPayload {
   report: InsightsReport;
   options: FilterOptions;
-  /** Half-moves of the games without a current analysis. */
+  /** Left out of the accuracy until they are rated again. */
+  outdated: OutdatedGames;
+  /** Half-moves of the games never analyzed. */
   rest_plies: number;
+  /** The background analysis takes all of those without being asked (again). */
+  rest_waiting: boolean;
   /** Measured time per half-move of a first analysis (null before any). */
   ms_per_ply: number | null;
 }
@@ -655,7 +711,7 @@ export interface LichessDbStatus {
   partial: number;
 }
 
-/** The opening explorer (docs/opening-explorer-plan.md): Lichess players' rating band (the mean
+/** The opening explorer: Lichess players' rating band (the mean
  *  of both players' ratings) and time control. */
 export type ExplorerBand = "under-1000" | "1000-1400" | "1400-1800" | "1800-2200" | "2200-up";
 export type ExplorerSpeed = "blitz" | "rapid";
@@ -788,6 +844,32 @@ export type Fact =
   | { kind: "promotes"; pawn: PieceAt; square: string; line: FactLine }
   | { kind: "onlyMove"; line: FactLine; reason: Fact | null; best: LiveScore; second: LiveScore };
 
+/** What one move does (luft-core `explain::idea::Does`). */
+export interface Does {
+  uci: string;
+  /** The knight or bishop it brings out from home. */
+  develops: string | null;
+  /** Its facts, the most specific first. */
+  ideas: Idea[];
+  /** Were it the mover's turn again, a move would mate. */
+  threatensMate: boolean;
+}
+
+/** A move of a game: what it does, and after a mistake what the best move instead and the
+ *  other side's best reply would do (`move_ideas`). */
+export interface GameIdeas {
+  ply: number;
+  played: Does | null;
+  best: Does | null;
+  reply: Does | null;
+}
+
+/** What a coach said before a game is read (`coach_past`). */
+export interface CoachPast {
+  said: Record<number, string[]>;
+  last: Record<string, number>;
+}
+
 export interface MoveFacts {
   ply: number;
   facts: Fact[];
@@ -798,13 +880,6 @@ export interface PositionEvent {
   /** Position after this many half-moves (0 = start). */
   ply: number;
   line: EngineLine | null;
-}
-
-export interface RetryResult {
-  class: MoveClassId;
-  ep_loss: number;
-  accepted: boolean;
-  score_white: LiveScore;
 }
 
 export interface AnalysisStatus {
@@ -896,6 +971,12 @@ export interface DownloadEvent {
   platform: Platform;
   status: "started" | "finished" | "failed";
   file: string;
+}
+
+/** Whether the platform's page could be reached; if not, Play shows its own page instead. */
+export interface ReachableEvent {
+  platform: Platform;
+  reachable: boolean;
 }
 
 export interface ExternalEvent {
@@ -1142,6 +1223,36 @@ export interface PlayOnStep {
   reply: string | null;
 }
 
+/** Why a game is drawn. */
+export type DrawReason = "stalemate" | "repetition" | "material" | "fiftyMoves";
+
+/** A step of playing on from a mistake in the review (`review_play_on`). */
+export interface ReviewPlayStep {
+  /** Your move, judged as the review rates a game's moves; null when none was given. */
+  judged: {
+    class: MoveClassId;
+    /** From a Mistake on; an Inaccuracy goes on. */
+    taken_back: boolean;
+    loss: number;
+    ep: number;
+    /** What the move itself gets wrong; never what the better move would have done. */
+    facts: Fact[];
+    ideas: GameIdeas | null;
+    /** Stockfish's line against a move taken back. */
+    line: string[];
+  } | null;
+  /** The better move where yours was taken back. */
+  best: string | null;
+  /** The evaluation where the other side moves now, from your view, and your expected points. */
+  score: { kind: "cp" | "mate"; value: number } | null;
+  ep: number | null;
+  /** Stockfish's move. */
+  reply: string | null;
+  /** The game is over: your points (1, 0.5 or 0) and, for a draw, why it is one. A move of yours
+   *  that draws is not judged (`judged` null). */
+  over: { points: number; draw: DrawReason | null } | null;
+}
+
 export const inApp = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
 /** Design checks in a plain browser: `npm run dev`, then open with `?mock`. */
@@ -1198,6 +1309,8 @@ export const ipc = {
 
   /** Puts text into the system clipboard through Tauri (the WebView's own clipboard API did not
    *  reach the system clipboard on GNOME/Wayland). Rejects on failure. */
+  /** Writes to Luft's log that a sound could not be played. */
+  soundFailed: (message: string) => call<void>("sound_failed", { message }),
   copyText: async (text: string): Promise<void> => {
     if (inApp) return writeText(text);
     await navigator.clipboard.writeText(text);
@@ -1226,10 +1339,14 @@ export const ipc = {
   gameReview: (id: number) => call<StoredReview | null>("game_review", { id }),
   /** Facts about every inaccuracy, mistake, miss and blunder of a game (computed on demand). */
   explainMoves: (id: number) => call<MoveFacts[]>("explain_moves", { id }),
+  moveIdeas: (id: number) => call<GameIdeas[]>("move_ideas", { id }),
+  /** What a coach said before: in this game (line ids by ply), and when last in the others. */
+  coachPast: (id: number, coach: "burl" | "mila") => call<CoachPast>("coach_past", { id, coach }),
+  /** Keeps which of its lines a coach says at which move of a game. */
+  coachRemember: (id: number, coach: "burl" | "mila", said: Record<number, string[]>) => call<null>("coach_remember", { id, coach, said }),
   /** The engine's better line instead of the move at `ply` (UCI, up to eight half-moves). */
   betterLine: (gameId: number, ply: number) => call<string[]>("better_line", { gameId, ply }),
   /** Classifies a move tried instead of the mistake at `ply`. */
-  retryCheck: (gameId: number, ply: number, uci: string) => call<RetryResult>("retry_check", { gameId, ply, uci }),
   puzzlesList: (source: "game" | "lichess") => call<PuzzleItem[]>("puzzles_list", { source }),
   /** `step`: the solver move (0 = first). */
   puzzleCheck: (id: number, step: number, uci: string) => call<PuzzleCheck>("puzzle_check", { id, step, uci }),
@@ -1245,6 +1362,7 @@ export const ipc = {
   puzzleSetFinish: (run: RunRecord) => call<RunSaved>("puzzle_set_finish", { run }),
   insightsReport: (filter: GameFilter) => call<InsightsPayload>("insights_report", { filter }),
   insightsAnalyze: (filter: GameFilter) => call<number>("insights_analyze", { filter }),
+  insightsUpdate: (filter: GameFilter) => call<number>("insights_update", { filter }),
   /** Opens a Lichess puzzle's game in the system browser. */
   puzzleOpenSource: (id: number) => call<void>("puzzle_open_source", { id }),
   puzzleAttempt: (id: number, result: "solved" | "mistake" | "hint" | "failed", seconds: number | null) => call<PuzzleProgress>("puzzle_attempt", { id, result, seconds }),
@@ -1309,6 +1427,13 @@ export const ipc = {
   /** With `uci` your move is judged first; with `reply` Stockfish answers. */
   openingPlayOn: (moves: string[], uci: string | null, reply: boolean, seed: number) =>
     call<PlayOnStep>("opening_play_on", { moves, uci, reply, seed }),
+  /** Playing on from your mistake at `ply` of a finished game: `moves` were played instead so far,
+   *  the better move first. With `uci` your next move is judged, then Stockfish answers. */
+  reviewPlayOn: (id: number, ply: number, moves: string[], uci: string | null, seed: number) =>
+    call<ReviewPlayStep>("review_play_on", { id, ply, moves, uci, seed }),
+  /** Stockfish's best move where you are to move, searched while you think. */
+  reviewPlayOnLook: (id: number, ply: number, moves: string[]) => call<string | null>("review_play_on_look", { id, ply, moves }),
+  reviewPlayOnStop: () => call<void>("review_play_on_stop"),
   onGamesChanged: (handler: () => void) => on<null>("games-changed", () => handler()),
   onImportProgress: (handler: (p: ImportProgress) => void) => on<ImportProgress>("import-progress", handler),
   /** Files dragged over / dropped on our UI WebView. */
@@ -1330,6 +1455,7 @@ export const ipc = {
   playFocus: () => call<void>("play_focus"),
 
   onDownload: (handler: (e: DownloadEvent) => void) => on<DownloadEvent>("play-download", handler),
+  onReachable: (handler: (e: ReachableEvent) => void) => on<ReachableEvent>("play-reachable", handler),
   onExternal: (handler: (e: ExternalEvent) => void) => on<ExternalEvent>("play-external", handler),
   /** Play's keys, caught natively before the page sees them (src-tauri/src/shortcuts.rs). */
   onShortcut: (handler: (s: Shortcut) => void) => on<Shortcut>("shortcut", handler),

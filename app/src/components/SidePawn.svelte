@@ -1,6 +1,6 @@
 <script lang="ts">
   // Which color: a small pawn of that color (our own drawing), never a square, which read as a
-  // checkbox (owner, 2026-12-18). The one side-color mark everywhere (game list, Train list,
+  // checkbox. The one side-color mark everywhere (game list, Train list,
   // Learn as, the review's overview).
   import { fmt, m } from "../lib/i18n";
   import type { Side } from "../lib/ipc";
@@ -19,7 +19,7 @@
   const text = $derived(label === undefined ? fmt(m.games.playedAs, { side: m.games.sides[side] }) : label);
 </script>
 
-<!-- A letter of our own pawn font (design/system/fonts/luft-pawn.woff, tools/pawn-font): set like
+<!-- A letter of our own pawn font (design/system/fonts/luft-pawn.woff): set like
      the text around it, so it stands on that text's baseline in every engine. It must sit inside
      the text it belongs to (the same element), never as an item of a flex row of its own. The
      glyph comes from the CSS (hollow or full by side and mode). -->

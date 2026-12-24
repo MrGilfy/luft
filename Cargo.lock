@@ -955,15 +955,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "ep-fit"
-version = "0.2.0"
-dependencies = [
- "pgn-reader",
- "serde_json",
- "zstd",
-]
-
-[[package]]
 name = "equivalent"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1017,18 +1008,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "explain-report"
-version = "0.2.0"
-dependencies = [
- "luft-core",
- "luft-store",
- "serde_json",
- "shakmaty",
-]
-
-[[package]]
 name = "explorer-build"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "luft-core",
  "pgn-reader",
@@ -2265,7 +2246,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "luft"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "gtk",
  "luft-adapters",
@@ -2290,7 +2271,7 @@ dependencies = [
 
 [[package]]
 name = "luft-adapters"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "luft-core",
  "rustls",
@@ -2302,7 +2283,7 @@ dependencies = [
 
 [[package]]
 name = "luft-analysis"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "luft-core",
  "luft-store",
@@ -2313,7 +2294,7 @@ dependencies = [
 
 [[package]]
 name = "luft-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "directories",
  "libc",
@@ -2330,7 +2311,7 @@ dependencies = [
 
 [[package]]
 name = "luft-store"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "csv",
  "luft-core",
@@ -3030,17 +3011,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "985e7ec9bb745e6ce6535b544d84d6cd6f7ad8bd711c398938ae983b91a766d9"
 dependencies = [
  "unicode-ident",
-]
-
-[[package]]
-name = "puzzle-report"
-version = "0.2.0"
-dependencies = [
- "luft-analysis",
- "luft-core",
- "luft-store",
- "serde_json",
- "shakmaty",
 ]
 
 [[package]]

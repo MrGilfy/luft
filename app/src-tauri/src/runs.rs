@@ -180,7 +180,7 @@ pub struct RunSaved {
 pub async fn puzzle_run_finish(app: AppHandle, run: RunRecord) -> CmdResult<RunSaved> {
     let mode = mode_of(&run.mode)?;
     if run.theme.is_some() || run.items.iter().any(|i| i.lichess_id.is_none() || i.puzzle_id.is_some()) {
-        return Err("a run holds catalogue puzzles only".into());
+        return Err("a run holds catalog puzzles only".into());
     }
     tauri::async_runtime::spawn_blocking(move || {
         let mut store = open_store(&app)?;

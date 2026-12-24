@@ -1,11 +1,11 @@
-//! What a move does in the position: facts for the opening lessons (docs/opening-lessons-plan.md).
+//! What a move does in the position: facts for the opening lessons.
 //!
 //! The rest of this module explains mistakes and brilliant moves from the engine's lines; a
 //! theory move loses and wins nothing, so it needs other facts: plain properties of the
 //! position before and after the move (it develops a piece, attacks one, pins one, prepares
 //! castling …). No engine and no text per line.
 //!
-//! **Only the position counts, never how the line goes on** (owner, 2026-12-17): the same
+//! **Only the position counts, never how the line goes on**: the same
 //! position and move always get the same sentence. "Prepares d5" therefore means the pawn on d7
 //! can now go to d5 with support, not that the line plays it; a gambit is a pawn that can be
 //! taken for free, whether the line takes it or not. The only history used is the move before
@@ -17,7 +17,7 @@
 //! moves, checks).
 
 use serde::Serialize;
-use std::{collections::HashSet, sync::OnceLock};
+use std::{collections::HashMap, sync::OnceLock};
 
 use shakmaty::{Bitboard, CastlingMode, CastlingSide, Chess, Color, EnPassantMode, Move, Piece, Position, Role, Square, attacks, fen::Fen, san::SanPlus, uci::UciMove};
 
@@ -119,9 +119,9 @@ pub struct MoveIdea {
     pub uci: String,
     /// The position before the move (FEN without the move counters).
     pub before: String,
-    /// A reader found the sentence half right: the lesson shows only the move
-    /// (`data/openings/lesson-silent.tsv`).
-    pub silent: bool,
+    /// The key of a sentence written by hand (`data/openings/lesson-fixed.tsv`), where the rules
+    /// would tell only half of it.
+    pub fixed: Option<&'static str>,
     pub color: &'static str,
     /// The knight or bishop it brings out, if it does.
     pub develops: Option<&'static str>,
@@ -708,24 +708,26 @@ fn arrow(idea: &Idea, to: Square) -> Option<[String; 2]> {
     Some([to.to_string(), target.clone()])
 }
 
-/// Moves whose sentence a reader found half right (owner, 2026-12-18): position (FEN without
-/// the move counters) and move (UCI). The lesson shows only the move there, in every line that
+type Fixed = HashMap<(String, String), (&'static str, bool)>;
+
+/// Moves with a sentence written by hand: by position (FEN without the move counters) and move
+/// (UCI), the sentence's key and whether it is the learner's move. It is said in every line that
 /// reaches the position.
-fn silent() -> &'static HashSet<(String, String)> {
-    static SILENT: OnceLock<HashSet<(String, String)>> = OnceLock::new();
-    SILENT.get_or_init(|| {
-        include_str!("../../data/openings/lesson-silent.tsv")
+fn fixed() -> &'static Fixed {
+    static FIXED: OnceLock<Fixed> = OnceLock::new();
+    FIXED.get_or_init(|| {
+        include_str!("../../data/openings/lesson-fixed.tsv")
             .lines()
             .filter(|l| !l.trim().is_empty() && !l.starts_with('#'))
             .filter_map(|l| {
                 let mut f = l.split('\t');
-                Some((f.next()?.to_owned(), f.next()?.to_owned()))
+                Some(((f.next()?.to_owned(), f.next()?.to_owned()), (f.next()?, f.next()? == "yours")))
             })
             .collect()
     })
 }
 
-/// A position as the silent list keys it: FEN without the move counters.
+/// A position as the list of fixed sentences keys it: FEN without the move counters.
 fn key(pos: &Chess) -> String {
     let fen = Fen::from_position(pos, EnPassantMode::Legal).to_string();
     fen.split(' ').take(4).collect::<Vec<_>>().join(" ")
@@ -765,11 +767,11 @@ pub fn line_ideas(uci: &[String]) -> Result<Vec<MoveIdea>, String> {
         sorted.dedup_by(|a, b| std::mem::discriminant(a) == std::mem::discriminant(b));
         let before = key(&line.positions[i]);
         let uci = mv.to_uci(CastlingMode::Standard).to_string();
-        let silenced = silent().contains(&(before.clone(), uci.clone()));
-        let main = if silenced { None } else { sorted.first().cloned() };
-        let second = if silenced { None } else { sorted.iter().skip(1).find(|x| joins(x)).cloned() };
+        let by_hand = fixed().get(&(before.clone(), uci.clone())).map(|f| f.0);
+        let main = if by_hand.is_some() { None } else { sorted.first().cloned() };
+        let second = if by_hand.is_some() { None } else { sorted.iter().skip(1).find(|x| joins(x)).cloned() };
         let side = usize::from(me == Color::Black);
-        let say_develops = !silenced && match (&main, develops) {
+        let say_develops = by_hand.is_none() && match (&main, develops) {
             (None, Some(_)) => {
                 alone[side] += 1;
                 alone[side] <= DEVELOPS_ALONE
@@ -800,7 +802,7 @@ pub fn line_ideas(uci: &[String]) -> Result<Vec<MoveIdea>, String> {
             san: line.sans[i].clone(),
             uci,
             before,
-            silent: silenced,
+            fixed: by_hand,
             color: color_name(me),
             develops: if say_develops { develops } else { None },
             arrow: main.as_ref().and_then(|m| arrow(m, to)),
@@ -813,8 +815,125 @@ pub fn line_ideas(uci: &[String]) -> Result<Vec<MoveIdea>, String> {
     Ok(out)
 }
 
+/// What one move does in a game, for the review's coach: the coach
+/// says it in words after a good move, and after a mistake what the better
+/// move would have done or what the other side's best reply does.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Does {
+    pub uci: String,
+    /// The knight or bishop it brings out from home, if it does.
+    pub develops: Option<&'static str>,
+    /// Its facts, the most specific first, one of each kind; none where the rules
+    /// would tell only half of it (`lesson-fixed.tsv`).
+    pub ideas: Vec<Idea>,
+    /// It threatens mate in one: were it the mover's turn again, a move would mate.
+    pub threatens_mate: bool,
+}
+
+/// One move of a game: what it does, and for the other moves asked for what they would do.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GameIdeas {
+    pub ply: usize,
+    pub played: Option<Does>,
+    /// The engine's best move instead of it.
+    pub best: Option<Does>,
+    /// The other side's best reply to it.
+    pub reply: Option<Does>,
+}
+
+/// The facts of one move after `prev` (the move before, for a recapture and a pawn left
+/// standing) from `before`, `earlier` the position before `prev`.
+fn does_of(earlier: Option<&Chess>, prev: Option<Move>, before: &Chess, mv: Move) -> Does {
+    let mut after = before.clone();
+    after.play_unchecked(mv);
+    let (positions, moves, i) = match (earlier, prev) {
+        (Some(e), Some(p)) => (vec![e.clone(), before.clone(), after.clone()], vec![p, mv], 1),
+        _ => (vec![before.clone(), after.clone()], vec![mv], 0),
+    };
+    let sans = moves.iter().map(|_| String::new()).collect();
+    let line = Line { positions, moves, sans };
+    let me = before.turn();
+    let uci = mv.to_uci(CastlingMode::Standard).to_string();
+    let half = fixed().contains_key(&(key(before), uci.clone()));
+    let mut ideas = if half { Vec::new() } else { facts(&line, i) };
+    let prepared: Vec<String> = ideas.iter().filter_map(|x| if let Idea::Prepares { push } = x { Some(push.clone()) } else { None }).collect();
+    ideas.retain(|x| !matches!(x, Idea::Covers { square } if prepared.contains(square)));
+    ideas.sort_by_key(rank);
+    ideas.dedup_by(|a, b| std::mem::discriminant(a) == std::mem::discriminant(b));
+    let develops = (!half && matches!(mv.role(), Role::Knight | Role::Bishop) && mv.from().is_some_and(|f| home(me, mv.role()).contains(&f))).then(|| role_name(mv.role()));
+    Does { uci, develops, ideas, threatens_mate: threatens_mate(&after) }
+}
+
+/// Whether the side that just moved could mate at once were it its turn again.
+fn threatens_mate(after: &Chess) -> bool {
+    if after.is_check() {
+        return false;
+    }
+    let Ok(again) = after.clone().swap_turn() else { return false };
+    again.legal_moves().into_iter().any(|m| {
+        let mut p = again.clone();
+        p.play_unchecked(m);
+        p.is_checkmate()
+    })
+}
+
+/// What each move of an analysed game does, and after each inaccuracy, mistake, miss or blunder
+/// what the engine's best move instead and the other side's best reply to the move played would
+/// do (the review's best move and the first move of the stored line after the move).
+pub fn review_ideas(initial_fen: Option<&str>, uci: &[String], review: &crate::review::Review, lines: &[Vec<crate::review::Line>]) -> Vec<GameIdeas> {
+    let others: Vec<(usize, Option<String>, Option<String>)> = review
+        .moves
+        .iter()
+        .filter(|m| m.class.is_problem())
+        .map(|m| {
+            let ply = m.ply as usize;
+            let reply = lines.get(ply).and_then(|l| l.first()).and_then(|l| l.pv.first()).cloned();
+            (ply, m.best_uci.clone(), reply)
+        })
+        .collect();
+    game_ideas(initial_fen, uci, &others)
+}
+
+/// What each move of a game does (standard chess from `initial_fen` or the start), and for the
+/// plies in `others` what the best move instead (`best`, UCI) and the other side's best reply
+/// (`reply`, UCI) would do. A move that does not fit stops the game there.
+pub fn game_ideas(initial_fen: Option<&str>, uci: &[String], others: &[(usize, Option<String>, Option<String>)]) -> Vec<GameIdeas> {
+    let start = match initial_fen {
+        Some(fen) => match fen.parse::<Fen>().ok().and_then(|f| f.into_position::<Chess>(CastlingMode::Standard).ok()) {
+            Some(p) => p,
+            None => return Vec::new(),
+        },
+        None => Chess::default(),
+    };
+    let mut positions = vec![start];
+    let mut moves: Vec<Move> = Vec::new();
+    for u in uci {
+        let pos = positions.last().expect("a position");
+        let Some(m) = u.parse::<UciMove>().ok().and_then(|m| m.to_move(pos).ok()) else { break };
+        let mut next = pos.clone();
+        next.play_unchecked(m);
+        moves.push(m);
+        positions.push(next);
+    }
+    let parse = |pos: &Chess, u: &Option<String>| u.as_ref().and_then(|u| u.parse::<UciMove>().ok()).and_then(|m| m.to_move(pos).ok());
+    (0..moves.len())
+        .map(|i| {
+            let earlier = i.checked_sub(1).map(|k| &positions[k]);
+            let prev = i.checked_sub(1).map(|k| moves[k]);
+            let other = others.iter().find(|o| o.0 == i + 1);
+            let best = other.and_then(|o| parse(&positions[i], &o.1)).map(|m| does_of(earlier, prev, &positions[i], m));
+            let reply = other.and_then(|o| parse(&positions[i + 1], &o.2)).map(|m| does_of(Some(&positions[i]), Some(moves[i]), &positions[i + 1], m));
+            GameIdeas { ply: i + 1, played: Some(does_of(earlier, prev, &positions[i], moves[i])), best, reply }
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
+    use std::collections::HashSet;
+
     use super::*;
     use shakmaty::san::San;
 
@@ -840,7 +959,7 @@ mod tests {
     const KIA: &str = "Nf3 Nf6 g3 d5 Bg2 e6 O-O Be7 d3 O-O Nbd2 c5 e4 Nc6 Re1";
 
     #[test]
-    fn the_italian_reads_as_the_owner_wants() {
+    fn the_italian_reads_well() {
         let ideas = line_ideas(&uci(ITALIAN)).unwrap();
         assert!(matches!(ideas[2].main, Some(Idea::AttacksPawn { ref target }) if target.square == "e5"));
         assert!(matches!(ideas[3].main, Some(Idea::Defends { ref target }) if target.square == "e5"));
@@ -944,20 +1063,23 @@ mod tests {
     }
 
     #[test]
-    fn every_silenced_move_is_in_a_library_main_line_and_says_nothing() {
+    fn every_fixed_sentence_is_said_in_a_library_lesson_for_the_right_side() {
         let mut found = HashSet::new();
         for card in crate::library::library() {
+            let white = crate::library::opening(&card.id).expect("opening").main.side == crate::library::Side::White;
             let line = crate::library::lesson_line(&card.id).expect("lesson line");
             for m in line_ideas(&line).expect("legal") {
-                if m.silent {
-                    assert!(m.main.is_none() && m.second.is_none() && m.develops.is_none(), "{} {}", card.id, m.san);
-                    found.insert((m.before.clone(), m.uci.clone()));
-                }
+                let Some(key) = m.fixed else { continue };
+                assert!(m.main.is_none() && m.second.is_none() && m.develops.is_none(), "{} {}", card.id, m.san);
+                let (_, yours) = fixed()[&(m.before.clone(), m.uci.clone())];
+                assert_eq!(yours, (m.color == "white") == white, "{key} in {}: whose move", card.id);
+                found.insert(key);
             }
         }
-        for entry in silent() {
-            assert!(found.contains(entry), "lesson-silent.tsv: {entry:?} is in no main line");
+        for (key, _) in fixed().values() {
+            assert!(found.contains(key), "lesson-fixed.tsv: {key} is in no lesson");
         }
+        assert_eq!(found.len(), fixed().len(), "a key is used twice");
     }
 
     #[test]
@@ -973,5 +1095,20 @@ mod tests {
         assert!(ideas[3].doubts.contains(&Doubt::KingMove));
         assert!(ideas[4].doubts.contains(&Doubt::Check));
     }
-}
 
+    #[test]
+    fn a_game_says_what_each_move_does_and_what_the_other_moves_would_do() {
+        let moves = uci("e4 e5 Bc4 Nc6 Qh5 Nf6");
+        let ideas = game_ideas(None, &moves, &[(6, Some("d8e7".into()), Some("h5f7".into()))]);
+        assert_eq!(ideas.len(), 6);
+        assert_eq!(ideas[2].played.as_ref().unwrap().develops, Some("bishop"));
+        assert!(ideas[4].played.as_ref().unwrap().threatens_mate, "Qh5 threatens Qxf7#");
+        assert!(!ideas[3].played.as_ref().unwrap().threatens_mate);
+        let sixth = &ideas[5];
+        assert!(sixth.best.as_ref().unwrap().ideas.iter().any(|i| matches!(i, Idea::Defends { .. })), "{:?}", sixth.best);
+        assert!(sixth.reply.as_ref().unwrap().ideas.iter().any(|i| matches!(i, Idea::Takes { .. })), "{:?}", sixth.reply);
+        assert!(ideas[0].best.is_none() && ideas[0].reply.is_none());
+        // A move that does not fit ends the game there.
+        assert_eq!(game_ideas(None, &["e2e4".into(), "e2e4".into()], &[]).len(), 1);
+    }
+}

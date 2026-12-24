@@ -9,24 +9,18 @@ import { makeSan } from "chessops/san";
 import type { Move } from "chessops/types";
 import { makeUci, parseUci } from "chessops/util";
 import { settings } from "./settings.svelte";
-import { closingLine, gameNumbers, voiceGame, type CoachId, type TermNote, type Voiced } from "./coach";
-import { sentences, type Sentence } from "./explain";
-import { inApp, ipc, type EngineLine, type Fact, type FactLine, type GameDetail, type LiveEvent, type MoveReview, type RetryResult, type StoredReview } from "./ipc";
+import { closingLine, gameNumbers, voiceGame, type CoachId, type Past, type TermNote, type Voiced } from "./coach";
+import { BEST_SHOWN, type MoveClass } from "./board/badges";
+import { sentences, type Board, type Sentence } from "./explain";
+import { inApp, ipc, type EngineLine, type Fact, type FactLine, type GameIdeas, type GameDetail, type LiveEvent, type MoveReview, type StoredReview } from "./ipc";
 import type { Score } from "./board/eval";
 
 const PROBLEMS = ["inaccuracy", "mistake", "miss", "blunder"];
 /** Half-moves of a better line (the backend searches on when the stored line is shorter). */
 export const BETTER_LINE_PLIES = 8;
-
-export interface Retry {
-  /** The mistake being retried (main line). */
-  mistake: Node;
-  /** The move the user tried, while it is checked or after. */
-  tried: Node | null;
-  pending: boolean;
-  result: RetryResult | null;
-  error: string | null;
-}
+/** How long the position before the move stands on the board before a line's first move is
+ *  played: the board's own animation (160 ms), then a moment to see where the line starts. */
+export const LEAD_MS = 480;
 
 export interface Node {
   id: number;
@@ -44,6 +38,29 @@ export interface Node {
   clockMs?: number | null;
 }
 
+/** A line the user steps through instead of the game: the engine's better line (`best`, B) or the
+ *  line of an explanation (`how`, S). Its moves are nodes of their own, never the game's, even
+ *  where the line follows the game, and they stay out of the game's tree. */
+export interface ShownLine {
+  kind: "best" | "how";
+  /** The move of the game the line belongs to. */
+  move: Node;
+  /** The position the line starts from: before the move, or after it (the reply to it). */
+  start: Node;
+  nodes: Node[];
+  /** Index of the move that decides it (`how` only). */
+  key: number | null;
+  /** The explanation's line this was made from (`how` only). */
+  source: FactLine | null;
+}
+
+/** A position of the game and what the panel showed there. */
+interface Place {
+  node: Node;
+  tab: "review" | "analysis";
+  started: boolean;
+}
+
 export interface LiveLine {
   multipv: number;
   /** From White's point of view. */
@@ -52,7 +69,7 @@ export interface LiveLine {
   san: string[];
 }
 
-function setupPosition(fen: string): Position {
+export function setupPosition(fen: string): Position {
   return Chess.fromSetup(parseFen(fen).unwrap()).unwrap();
 }
 
@@ -75,6 +92,20 @@ function legalMove(pos: Position, uci: string): Move | undefined {
 }
 
 let nextId = 1;
+
+/** The move `uci` from `node` as a node that is not in the tree (null if illegal). */
+export function moveFrom(node: Node, uci: string, chess960: boolean, promotion?: string): Node | null {
+  const pos = setupPosition(node.fen);
+  const move = legalMove(pos, promotion ? uci.slice(0, 4) + promotion : uci) ?? legalMove(pos, `${uci.slice(0, 4)}q`);
+  if (!move) return null;
+  const engine = engineUci(pos, move, chess960);
+  const san = makeSan(pos, move);
+  pos.play(move);
+  return { id: nextId++, ply: node.ply + 1, uci: engine, san, fen: makeFen(pos.toSetup()), parent: node, children: [], main: false };
+}
+
+/** Facts that say why a move is a mistake. */
+const EXPLAINS = ["allowsMate", "missedMate", "allowsPromotion", "missedPromotion", "losesMaterial", "missedMaterial"];
 
 class ReviewStore {
   // Raw state: nodes point to their parents; changes go through `current` being reassigned.
@@ -128,7 +159,11 @@ class ReviewStore {
       this.betterLines = {};
       this.betterRequested.clear();
       this.explanations = {};
-      this.factLine = null;
+      this.bestSeen = new Set();
+      this.coachPast = null;
+      this.ideas = {};
+      this.endLine();
+      this.left = null;
       this.buildTree(detail);
       if (stored?.review) void this.loadExplanations(id);
       // The summary shows the final position.
@@ -155,8 +190,9 @@ class ReviewStore {
   }
 
   close() {
-    this.retry = null;
     this.stopEngine();
+    this.endLine();
+    this.left = null;
     void ipc.analysisPrefer(null);
     this.detail = null;
     this.analysis = null;
@@ -195,9 +231,9 @@ class ReviewStore {
 
   /** Back to the summary; the board keeps its position. */
   toSummary() {
-    this.retry = null;
-    this.betterFor = null;
-    this.factLine = null;
+    // The summary belongs to the game: from a line back to its move.
+    if (this.line) this.backToGame();
+    this.tab = "review";
     this.started = false;
   }
 
@@ -205,36 +241,68 @@ class ReviewStore {
 
   private async loadExplanations(gameId: number) {
     try {
-      const list = await ipc.explainMoves(gameId);
-      if (this.detail?.game.id === gameId) this.explanations = Object.fromEntries((list ?? []).map((x) => [x.ply, x.facts]));
+      const past = (coach: CoachId) => ipc.coachPast(gameId, coach).catch(() => null);
+      const [list, ideas, burl, mila] = await Promise.all([ipc.explainMoves(gameId), ipc.moveIdeas(gameId).catch(() => null), past("burl"), past("mila")]);
+      if (this.detail?.game.id !== gameId) return;
+      this.coachPast = { game: gameId, burl, mila };
+      this.explanations = Object.fromEntries((list ?? []).map((x) => [x.ply, x.facts]));
+      this.ideas = Object.fromEntries((ideas ?? []).map((x) => [x.ply, x]));
     } catch {
       // Explanations are an extra: the review works without them.
     }
   }
+
+  /** What each move of the game does (and after a mistake the best move and the best reply). */
+  ideas = $state.raw<Record<number, GameIdeas>>({});
 
   /** The facts about a move of the game, main fact first (empty if none). */
   facts(node: Node | null | undefined): Fact[] {
     return node?.main && node.ply > 0 ? (this.explanations[node.ply] ?? []) : [];
   }
 
-  /** The coach's words for the game when a coach is the voice of the explanations; null in the
-   *  standard tone. Made for the whole game at once: the order fixes the variants and where a
-   *  term is explained. */
+  /** What each coach said before, read with the explanations. */
+  private coachPast = $state.raw<{ game: number; burl: Past | null; mila: Past | null } | null>(null);
+
+  /** Keeps what the coach says in this game, so that it reads the same when opened again and the
+   *  next games take other lines. Called by the review when the voice changes. */
+  rememberCoach(): void {
+    const { voiced, coachPast: past } = this;
+    const coach = voiced?.coach;
+    const game = this.detail?.game;
+    if (!voiced || !coach || !game?.user_color || past?.game !== game.id) return;
+    const before = past[coach];
+    if (!before) return;
+    const text = (said: Past["said"]) => JSON.stringify(Object.entries(said).map(([ply, ids]) => [Number(ply), [...ids].sort()]));
+    if (text(before.said) === text(voiced.lines)) return;
+    this.coachPast = { ...past, [coach]: { said: voiced.lines, last: before.last } };
+    void ipc.coachRemember(game.id, coach, voiced.lines).catch(() => null);
+  }
+
+  /** The game's explanations in the chosen voice (`coach` null: the plain one). Made for the
+   *  whole game at once: the order fixes the variants, where a term is explained and which minor
+   *  remark is left out. */
   readonly voiced: Voiced | null = $derived.by(() => {
     const moves = this.analysis?.review?.moves;
     const game = this.detail?.game;
     const voice = settings.value.review?.voice;
-    if ((voice !== "burl" && voice !== "mila") || !moves || !game) return null;
+    if (!moves || !game) return null;
     const facts = this.explanations;
-    const coach: CoachId = voice;
-    return voiceGame(game.id, game.user_color, moves, (ply) => facts[ply] ?? [], { coach, better: (ply) => this.betterSan(ply) });
+    const coach: CoachId | null = voice === "burl" || voice === "mila" ? voice : null;
+    const main = this.root ? this.mainline() : [];
+    return voiceGame(game.id, game.user_color, moves, (ply) => facts[ply] ?? [], {
+      coach, board: (ply) => this.boardAt(main[ply - 1]), past: coach && this.coachPast?.game === game.id ? this.coachPast[coach] : null,
+    });
   });
 
-  /** The engine's better move instead of the game's move at `ply` (SAN), for Mila's words. */
-  private betterSan(ply: number): string | null {
-    const node = this.root ? this.mainline()[ply - 1] : undefined;
-    if (!node?.parent) return null;
-    return this.lineSan(node.parent, this.bestLine(node), 1)[0] ?? null;
+  /** Where a move of the game was played, so that the explanations name pieces in words. */
+  boardAt(node: Node | undefined): Board | null {
+    const user = this.detail?.game.user_color ?? null;
+    if (!node?.parent || !node.uci) return { user };
+    return {
+      user, fen: node.parent.fen, uci: node.uci, ply: node.ply, prev: node.parent.san?.includes("x") ? node.parent.uci : undefined,
+      best: this.moveReview(node)?.best_uci ?? undefined, ideas: node.main ? (this.ideas[node.ply] ?? null) : null,
+      reply: node.main ? this.analysis?.lines[node.ply]?.[0]?.pv : undefined,
+    };
   }
 
   /** The terms Mila explains at a move of the game (none in other voices). */
@@ -246,12 +314,67 @@ class ReviewStore {
   said(node: Node | null | undefined): Sentence[] {
     const mr = this.moveReview(node);
     if (!node || !mr) return [];
-    return this.voiced?.said.get(node.ply) ?? sentences(this.facts(node), mr.color, mr.class);
+    if (this.voiced && node.main) return this.voiced.said.get(node.ply) ?? [];
+    return sentences(this.facts(node), mr.color, mr.class, null, this.boardAt(node));
   }
 
-  /** The coach's rare word after a good move of yours (null if none, or in the standard tone). */
-  quietWord(node: Node | null | undefined): string | null {
-    return (node?.main && this.voiced?.quiet.get(node.ply)) || null;
+  /** Whether a move of the game names the engine's best move by itself (arrow, card, legend):
+   *  only with Settings → Review "Right away". Else it is seen in its line (B) and nowhere else,
+   *  also after the line was looked at. */
+  get bestAtOnce(): boolean {
+    return settings.value.review?.best_move === "now";
+  }
+
+  /** The move of the game B and S are about: the current one, or the one the line belongs to. */
+  private asked(): Node | null {
+    const node = this.line?.move ?? this.current;
+    return node?.main && node.parent ? node : null;
+  }
+
+  /** Whether asking for the best move is what matters now: at a mistake whose best move was not
+   *  shown yet. Else it is the next mistake. */
+  askBest(): boolean {
+    const node = this.line?.move ?? this.current;
+    const cls = this.moveReview(node)?.class as MoveClass | undefined;
+    return !!node && !!cls && PROBLEMS.includes(cls) && this.hasBest(node) && !this.bestAtOnce && !this.bestSeen.has(node.ply);
+  }
+
+  /** What is known about a mistake the coach has no words for: the plain sentences. */
+  plain(node: Node | null | undefined): Sentence[] {
+    const mr = this.moveReview(node);
+    if (!node || !mr || !["mistake", "miss", "blunder"].includes(mr.class)) return [];
+    // Only what is proven to go wrong explains a mistake: a mate, a promotion or material lost or
+    // missed. What a move merely allows, positional remarks and the bare evaluation do not.
+    const why = this.facts(node).filter((f) => EXPLAINS.includes(f.kind) && !(f.kind === "losesMaterial" && f.already));
+    return why.length ? sentences(why, mr.color, mr.class, null, this.boardAt(node)) : [];
+  }
+
+  /** Whether the engine had a better move than this one to show. */
+  hasBest(node: Node | null | undefined): boolean {
+    const cls = this.moveReview(node)?.class as MoveClass | undefined;
+    return !!node && !!cls && BEST_SHOWN.includes(cls) && this.bestLine(node).length > 0;
+  }
+
+  /** Plies whose best move was looked at (the main button is then the next mistake). */
+  bestSeen = $state.raw<ReadonlySet<number>>(new Set());
+
+  /** Plays the best move instead of the game's (B): the board goes back to the position before
+   *  it, then the engine's line follows, one move at a time with Next and Back. */
+  showBest(): boolean {
+    const move = this.asked();
+    if (!move?.parent || !this.hasBest(move)) return false;
+    const opened = this.openLine({ kind: "best", move, start: move.parent, key: null, source: null }, this.bestLine(move));
+    if (opened) this.bestSeen = new Set([...this.bestSeen, move.ply]);
+    // A short stored line is searched on; the moves join the line when they are there.
+    if (opened) void this.ensureBetterLine(move, true);
+    return opened;
+  }
+
+  /** Plays the line of the move's first explanation that has one, from its first move (S). */
+  showHow(): boolean {
+    const move = this.asked();
+    const source = move ? this.said(move).find((x) => x.line)?.line : undefined;
+    return !!move && !!source && this.showFactLine(move, source);
   }
 
   /** The coach's closing line for the overview (null in the standard tone or when your side is
@@ -259,47 +382,116 @@ class ReviewStore {
   closing(): { coach: CoachId; text: string } | null {
     const game = this.detail?.game;
     const r = this.analysis?.review;
-    if (!this.voiced || !game || !r) return null;
+    const coach = this.voiced?.coach;
+    if (!coach || !game || !r) return null;
     const mine = r.players.find((p) => p.color === game.user_color);
-    const text = closingLine(game.id, gameNumbers(game.user_color, r.moves, mine?.accuracy ?? null, game.result), this.voiced.coach);
-    return text ? { coach: this.voiced.coach, text } : null;
+    const text = closingLine(game.id, gameNumbers(game.user_color, r.moves, mine?.accuracy ?? null, game.result), coach);
+    return text ? { coach, text } : null;
   }
 
-  /** A line of an explanation the user steps through: the move it explains and its nodes. */
-  /** `line`: the moves shown; `source`: the fact's line as the explanation gave it. */
-  factLine = $state.raw<{ mistake: Node; line: FactLine; source: FactLine; nodes: Node[] } | null>(null);
+  // ---------- A line instead of the game ----------
 
-  /** Shows a line of an explanation of `mistake` at move `index`. The line starts before the
-   *  move (the better line) or after it (the opponent's reply); ← and → then follow it, also
-   *  where it is the game's own continuation. A line that starts with the move itself (why a
-   *  good move works) is shown as the line after it. */
-  showFactLine(mistake: Node, line: FactLine, index: number, source: FactLine = line): void {
-    if (line.from_ply === mistake.ply && mistake.parent && this.childFor(mistake.parent, line.uci[0]) === mistake) {
-      if (index === 0) return this.go(mistake);
-      const after = { ...line, from_ply: line.from_ply + 1, san: line.san.slice(1), uci: line.uci.slice(1), key: line.key - 1, motif: line.motif == null ? null : line.motif - 1 };
-      return this.showFactLine(mistake, after, index - 1, source);
-    }
-    const start = line.from_ply === mistake.ply ? mistake.parent : mistake;
-    const nodes: Node[] = [];
-    let at = start;
-    for (const uci of line.uci) {
-      if (!at) break;
-      const next = this.childFor(at, uci);
-      if (!next) break;
-      nodes.push(next);
-      at = next;
-    }
-    if (nodes.length === 0) return;
+  /** The line on the board instead of the game, if any. */
+  line = $state.raw<ShownLine | null>(null);
+  /** The line's start is shown for a moment, then its first move is played. */
+  leading = $state(false);
+  private leadTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** Shows an explanation's line of `move`. It starts before the move (the better line, or why
+   *  the move itself works) or after it (the opponent's reply). */
+  showFactLine(move: Node, source: FactLine): boolean {
+    const start = source.from_ply === move.ply ? move.parent : move;
+    return !!start && this.openLine({ kind: "how", move, start, key: source.key, source }, source.uci);
+  }
+
+  private openLine(line: Omit<ShownLine, "nodes">, uci: string[]): boolean {
+    const nodes = this.lineNodes(line.start, uci);
+    if (nodes.length === 0) return false;
+    // A line opened from another one still leads back to where the first was opened.
+    if (!this.line) this.left = this.place();
+    this.endLine();
     this.tab = "review";
     this.started = true;
-    this.betterFor = null;
-    this.factLine = { mistake, line, source, nodes };
-    this.go(nodes[Math.min(index, nodes.length - 1)]);
+    this.line = { ...line, nodes };
+    if (this.current === line.start) {
+      this.step(0);
+      return true;
+    }
+    this.show(line.start);
+    this.leading = true;
+    this.leadTimer = setTimeout(() => this.step(0), LEAD_MS);
+    return true;
   }
 
-  /** Whether the current node is on the explanation line being shown. */
-  onFactLine(): boolean {
-    return !!this.factLine && !!this.current && this.factLine.nodes.includes(this.current);
+  /** The moves `uci` from `start` as nodes outside the tree (as far as they are legal). */
+  private lineNodes(start: Node, uci: string[]): Node[] {
+    const out: Node[] = [];
+    let at = start;
+    for (const u of uci) {
+      const next = this.newNode(at, u);
+      if (!next) break;
+      out.push(next);
+      at = next;
+    }
+    return out;
+  }
+
+  /** Where the line stands: -1 at its start. */
+  lineIndex(): number {
+    return this.line && this.current ? this.line.nodes.indexOf(this.current) : -1;
+  }
+
+  /** Goes to a move of the line (-1: its start). */
+  step(index: number): void {
+    const line = this.line;
+    if (!line) return;
+    this.stopLead();
+    const node = index < 0 ? line.start : line.nodes[Math.min(index, line.nodes.length - 1)];
+    // A reply line starts at the game's own move: back there, the line is over.
+    if (node === line.move) this.backToGame();
+    else this.show(node);
+  }
+
+  /** Where the game was left for a line or a move of your own: the position and the panel. Kept
+   *  as long as you are in that line or variation; null when a variation was entered otherwise
+   *  (from the move list). */
+  private left: Place | null = null;
+
+  private place(): Place | null {
+    return this.current && { node: this.current, tab: this.tab, started: this.started };
+  }
+
+  /** "Back to game": to exactly where the game was left, with the panel as it was, whatever was
+   *  played since; else to where the variation branched off. */
+  backToGame(): void {
+    const left = this.left;
+    this.go(left?.node ?? this.line?.move ?? this.variationStart()?.parent);
+    if (!left) return;
+    this.tab = left.tab;
+    this.started = left.started;
+  }
+
+  /** Esc: ends a line or a variation. False when there is none (Esc then leaves the review). */
+  escape(): boolean {
+    if (!this.line && !this.variationStart()) return false;
+    this.backToGame();
+    return true;
+  }
+
+  private stopLead(): void {
+    clearTimeout(this.leadTimer);
+    this.leading = false;
+  }
+
+  private endLine(): void {
+    this.stopLead();
+    this.line = null;
+  }
+
+  /** The engine's evaluation of the line, from White's point of view: the one of the position
+   *  it starts from, which every move of the line keeps. */
+  lineScore(): Score | null {
+    return this.line ? this.evalAt(this.line.start) : null;
   }
 
   // ---------- Stored review ----------
@@ -345,100 +537,39 @@ class ReviewStore {
     return (full ?? this.analysis?.lines[node.parent.ply]?.[0]?.pv ?? []).slice(0, BETTER_LINE_PLIES);
   }
 
-  /** For a mistake whose stored line is short, asks the backend for the full better line. */
-  private async ensureBetterLine(node: Node) {
+  /** For a mistake whose stored line is short, asks the backend for the full better line; `any`:
+   *  for a move of any class (its line is on the board). */
+  private async ensureBetterLine(node: Node, any = false) {
     const gameId = this.detail?.game.id;
     const cls = this.moveReview(node)?.class;
-    if (gameId === undefined || !node.parent || !cls || !PROBLEMS.includes(cls)) return;
+    if (gameId === undefined || !node.parent || !cls || !(any || PROBLEMS.includes(cls))) return;
     const stored = this.analysis?.lines[node.parent.ply]?.[0]?.pv ?? [];
     if (stored.length >= BETTER_LINE_PLIES || this.betterRequested.has(node.ply)) return;
     this.betterRequested.add(node.ply);
     try {
       const line = await ipc.betterLine(gameId, node.ply);
-      if (line && this.detail?.game.id === gameId) this.betterLines = { ...this.betterLines, [node.ply]: line };
+      if (!line || this.detail?.game.id !== gameId) return;
+      this.betterLines = { ...this.betterLines, [node.ply]: line };
+      this.extendLine(node);
     } catch {
       this.betterRequested.delete(node.ply); // try again next time
     }
   }
 
-  /** Retry mode: find a better move than a mistake. */
-  retry = $state.raw<Retry | null>(null);
-
-  /** Starts a retry of the current move (a mistake of the main line). */
-  startRetry() {
-    const mistake = this.current;
-    const cls = this.moveReview(mistake)?.class;
-    if (!mistake?.parent || !cls || !PROBLEMS.includes(cls)) return;
-    this.tab = "review";
-    this.started = true;
-    this.betterFor = null;
-    this.retry = { mistake, tried: null, pending: false, result: null, error: null };
-    this.current = mistake.parent;
+  /** Adds the moves found since to the better line on the board; its moves so far stay. */
+  private extendLine(move: Node): void {
+    const line = this.line;
+    if (line?.kind !== "best" || line.move !== move) return;
+    const uci = this.bestLine(move);
+    if (uci.length <= line.nodes.length || !line.nodes.every((n, i) => n.uci === uci[i])) return;
+    const more = this.lineNodes(line.nodes[line.nodes.length - 1], uci.slice(line.nodes.length));
+    if (more.length) this.line = { ...line, nodes: [...line.nodes, ...more] };
   }
 
-  /** Back to the position before the mistake for another try. */
-  retryAgain() {
-    if (!this.retry) return;
-    this.retry = { ...this.retry, tried: null, result: null, error: null };
-    this.current = this.retry.mistake.parent ?? this.current;
-  }
-
-  endRetry() {
-    const mistake = this.retry?.mistake;
-    this.retry = null;
-    if (mistake) this.go(mistake);
-  }
-
-  private async checkRetry(tried: Node) {
-    const retry = this.retry;
-    const gameId = this.detail?.game.id;
-    if (!retry || gameId === undefined || !tried.uci) return;
-    this.retry = { ...retry, tried, pending: true, result: null, error: null };
-    this.current = tried;
-    try {
-      const result = await ipc.retryCheck(gameId, retry.mistake.ply, tried.uci);
-      if (this.retry?.tried === tried) this.retry = { ...this.retry, pending: false, result };
-    } catch (e) {
-      if (this.retry?.tried === tried) this.retry = { ...this.retry, pending: false, error: String(e) };
-    }
-  }
-
-  /** The move this better line replaces, while the user steps through it. */
-  betterFor = $state.raw<Node | null>(null);
-
-  /** The engine's better line instead of `mistake`, as variation nodes (created on first use). */
-  betterLineNodes(mistake: Node): Node[] {
-    const out: Node[] = [];
-    let at = mistake.parent;
-    for (const uci of this.bestLine(mistake)) {
-      if (!at) break;
-      const next = this.childFor(at, uci);
-      if (!next) break;
-      out.push(next);
-      at = next;
-    }
-    return out;
-  }
-
-  /** Steps into the better line instead of the current (or remembered) mistake, at move `index`
-   *  (0 = the better move itself); ← / → then walk through it move by move. */
-  showBetterLine(index = 0) {
-    const mistake = this.betterFor ?? (this.current?.main ? this.current : null);
-    if (!mistake?.parent) return;
-    const nodes = this.betterLineNodes(mistake);
-    if (nodes.length === 0) return;
-    this.tab = "review";
-    this.started = true;
-    this.factLine = null;
-    this.go(nodes[Math.min(index, nodes.length - 1)]);
-    this.betterFor = mistake;
-  }
   /** The game's move the current position belongs to: the current node on the main line, the
-   *  move a better line replaces, or the move a variation branches off from. */
+   *  move a line belongs to, or the move a variation branches off from. */
   anchorPly(): number {
-    if (this.factLine) return this.factLine.mistake.ply;
-    if (this.betterFor) return this.betterFor.ply;
-    if (this.retry) return this.retry.mistake.ply;
+    if (this.line) return this.line.move.ply;
     let n: Node | undefined = this.current ?? undefined;
     while (n && !n.main) n = n.parent;
     return n?.ply ?? 0;
@@ -509,7 +640,7 @@ class ReviewStore {
   }
 
   /** The line from the root to the current node and on along first children. */
-  line(): Node[] {
+  path(): Node[] {
     if (!this.current) return [];
     const back: Node[] = [];
     for (let n: Node | undefined = this.current; n; n = n.parent) back.unshift(n);
@@ -524,63 +655,67 @@ class ReviewStore {
   /** The main line (the game as played). */
   mainline(): Node[] {
     const out: Node[] = [];
-    let n = this.root;
-    while (n && n.children.length > 0) {
-      n = n.children[0];
+    // Only the game's own moves: a variation may follow the last one.
+    let n = this.root?.children.find((c) => c.main);
+    while (n) {
       out.push(n);
+      n = n.children.find((c) => c.main);
     }
     return out;
   }
 
-  /** First node of the variation the current node is in, if any. */
-  variationStart(): Node | null {
+  /** First node of the variation a node (the current one) is in, if any. */
+  variationStart(node: Node | null = this.current): Node | null {
     let start: Node | null = null;
-    for (let n: Node | undefined = this.current ?? undefined; n && n.parent; n = n.parent) {
+    for (let n: Node | undefined = node ?? undefined; n && n.parent; n = n.parent) {
       if (!n.main) start = n;
     }
     return start;
   }
 
+  /** Goes to a position of the game or of a variation; a line on the board ends. */
   go(node: Node | null | undefined) {
     if (!node) return;
+    if (node.main || this.variationStart(node) !== this.variationStart()) this.left = null;
+    this.endLine();
+    this.show(node);
+  }
+
+  private show(node: Node) {
     this.current = node;
-    if (node.main) this.betterFor = null;
-    // Leaving an explanation line (its start, the move explained, is still part of it).
-    if (this.factLine && !this.factLine.nodes.includes(node)) this.factLine = null;
-    // Navigating away ends a retry.
-    if (this.retry && node !== this.retry.mistake.parent && node !== this.retry.tried) this.retry = null;
-    void this.ensureBetterLine(node);
+    if (!this.line) void this.ensureBetterLine(node);
     this.analyseCurrent();
   }
 
-  next() {
-    // On an explanation line, follow the line (it may leave the game's moves).
-    const line = this.factLine;
-    if (line && this.current) {
-      const at = line.nodes.indexOf(this.current);
-      if (at >= 0) {
-        if (at + 1 < line.nodes.length) this.go(line.nodes[at + 1]);
-        return;
-      }
-    }
-    this.go(this.current?.children[0]);
+  /** Whether there is a move to go on to: in a line only its own moves. */
+  hasNext(): boolean {
+    return this.line ? this.lineIndex() + 1 < this.line.nodes.length : !!this.current?.children.length;
   }
 
+  hasPrev(): boolean {
+    return !!this.line || !!this.current?.parent;
+  }
+
+  next() {
+    if (!this.hasNext()) return;
+    if (this.line) this.step(this.lineIndex() + 1);
+    else this.go(this.current?.children[0]);
+  }
+
+  /** One move back. In a line: down to its start, and from there back to the game's move. */
   prev() {
-    const line = this.factLine;
-    if (line && this.current === line.nodes[0]) {
-      // Back from the first move of the line: to the move it explains.
-      this.go(line.mistake);
-      return;
-    }
-    this.go(this.current?.parent);
+    if (!this.line) this.go(this.current?.parent);
+    else if (this.lineIndex() < 0) this.backToGame();
+    else this.step(this.lineIndex() - 1);
   }
 
   first() {
-    this.go(this.root);
+    if (this.line) this.step(-1);
+    else this.go(this.root);
   }
 
   last() {
+    if (this.line) return this.step(this.line.nodes.length - 1);
     let n = this.current;
     while (n && n.children.length > 0) n = n.children[0];
     this.go(n);
@@ -592,27 +727,37 @@ class ReviewStore {
 
   /** The child of `node` for a UCI move: the existing one or a new variation node. */
   private childFor(node: Node, uci: string, promotion?: string): Node | null {
-    const pos = setupPosition(node.fen);
-    const move = legalMove(pos, promotion ? uci.slice(0, 4) + promotion : uci) ?? legalMove(pos, `${uci.slice(0, 4)}q`);
-    if (!move) return null;
-    const engine = engineUci(pos, move, this.chess960);
-    const existing = node.children.find((c) => c.uci === engine);
+    const child = this.newNode(node, uci, promotion);
+    if (!child) return null;
+    const existing = node.children.find((c) => c.uci === child.uci);
     if (existing) return existing;
-    const san = makeSan(pos, move);
-    pos.play(move);
-    const child: Node = { id: nextId++, ply: node.ply + 1, uci: engine, san, fen: makeFen(pos.toSetup()), parent: node, children: [], main: false };
     node.children.push(child);
     return child;
   }
 
-  /** A move made on the board: follow an existing child or start a variation. */
+  private newNode(node: Node, uci: string, promotion?: string): Node | null {
+    return moveFrom(node, uci, this.chess960, promotion);
+  }
+
+  /** A move made on the board: follow the line or an existing child, or start a variation. */
   play(orig: string, dest: string, promotion?: string) {
-    const node = this.current;
+    const uci = `${orig}${dest}`;
+    let node = this.current;
     if (!node) return;
-    const child = this.childFor(node, `${orig}${dest}`, promotion);
+    const left = this.line || !node.main ? this.left : this.place();
+    if (this.line) {
+      const at = this.lineIndex();
+      const next = this.line.nodes[at + 1];
+      if (next && this.newNode(node, uci, promotion)?.uci === next.uci) return this.step(at + 1);
+      // Your own move leaves the line: its moves so far become part of your variation.
+      const { start, nodes } = this.line;
+      node = nodes.slice(0, at + 1).reduce<Node | null>((n, x) => (n && x.uci ? this.childFor(n, x.uci) : null), start);
+      if (!node) return;
+    }
+    const child = this.childFor(node, uci, promotion);
     if (!child) return;
-    if (this.retry && node === this.retry.mistake.parent && !this.retry.pending) void this.checkRetry(child);
-    else this.go(child);
+    this.go(child);
+    if (!child.main) this.left = left;
   }
 
   /** Removes the variation the current node is in and returns to where it branched off. */
@@ -622,10 +767,6 @@ class ReviewStore {
     const parent = start.parent;
     parent.children = parent.children.filter((c) => c !== start);
     this.go(parent);
-  }
-
-  backToMainline() {
-    this.go(this.variationStart()?.parent);
   }
 
   /** Clock of each side at the current node: the last clock either side reported. */

@@ -1,7 +1,8 @@
-// An opening lesson on the opening's page (docs/opening-lessons-plan.md): Watch the main line from
+// An opening lesson on the opening's page: Watch the main line from
 // the start position, move by move, with one sentence on why each move is played (in the chosen
 // coach's voice), then Try your side's moves (the drill as practice: nothing recorded), then the
-// question whether the line goes on your list. Only for the library's openings.
+// question whether the line goes on your list, and "What if …?": the opponent's most frequent
+// other moves (see whatIf.svelte.ts). Only for the library's openings.
 
 import { Chess } from "chessops/chess";
 import { makeSan } from "chessops/san";
@@ -11,11 +12,12 @@ import { ipc, type LearnedLine, type Lesson, type Side } from "./ipc";
 import { lessonSegments, lessonText, type LessonSegment, type LessonVoice, type MoveIdea, type TermId } from "./lesson";
 import { findLearned, openings, positionAt } from "./openings.svelte";
 import { settings } from "./settings.svelte";
+import { whatIf } from "./whatIf.svelte";
 
-export type LessonPhase = "watch" | "try" | "end";
+export type LessonPhase = "watch" | "try" | "end" | "whatIf";
 
-/** What the lesson says at one move: the sentence (none where nothing specific is found, or
- *  where a reader silenced it), Mila's terms and the arrow. */
+/** What the lesson says at one move: the sentence (none where nothing specific is found), Mila's
+ *  terms and the arrow. */
 export interface Said {
   idea: MoveIdea;
   san: string;
@@ -37,7 +39,7 @@ export function sayAll(lesson: Lesson, voice: LessonVoice): Said[] {
     const move = parseUci(idea.uci);
     const san = move ? makeSan(pos, move) : idea.san;
     if (move) pos.play(move);
-    const text = idea.silent ? null : lessonText(idea, voice, idea.color === lesson.side);
+    const text = lessonText(idea, voice, idea.color === lesson.side);
     const { segments, notes } = text ? lessonSegments(text, voice, explained) : { segments: [], notes: [] };
     return { idea, san, text, segments, notes };
   });
@@ -68,6 +70,7 @@ class LessonRun {
     try {
       const lesson = await ipc.openingLesson(id);
       if (!lesson) return;
+      whatIf.close();
       this.id = id;
       this.name = name;
       this.lesson = lesson;
@@ -135,6 +138,21 @@ class LessonRun {
     });
   }
 
+  /** Whether there are frequent other moves of theirs to answer. */
+  hasWhatIf(): boolean {
+    return !!this.lesson?.deviations.length;
+  }
+
+  /** What if …?: the list, or its entry `index`. */
+  toWhatIf(index: number | null = null) {
+    const l = this.lesson;
+    if (!l || !this.hasWhatIf()) return;
+    drill.stop();
+    if (this.phase !== "whatIf") whatIf.open(l);
+    this.phase = "whatIf";
+    if (index !== null) whatIf.start(index);
+  }
+
   /** The line on your list as the lesson's side, if it is. */
   inList(): LearnedLine | undefined {
     const l = this.lesson;
@@ -150,6 +168,7 @@ class LessonRun {
 
   close() {
     drill.stop();
+    whatIf.close();
     this.lesson = null;
     this.id = null;
     this.said = [];

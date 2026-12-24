@@ -11,6 +11,8 @@
   import Badge from "./Badge.svelte";
   import Board, { type Arrow, type SquareMark } from "./Board.svelte";
   import Explorer from "./Explorer.svelte";
+  import LessonSteps from "./LessonSteps.svelte";
+  import WhatIfList from "./WhatIfList.svelte";
   import { drill, PLAY_ON_MOVES, yourPlies } from "../lib/drill.svelte";
   import { fmt, m } from "../lib/i18n";
   import type { MoveClass } from "../lib/board/badges";
@@ -45,9 +47,11 @@
         H: () => drill.hint(),
         s: () => drill.showMove(),
         S: () => drill.showMove(),
+        w: () => drill.practice && lessonRun.toWhatIf(),
+        W: () => drill.practice && lessonRun.toWhatIf(),
         Escape: () => (drill.practice ? lessonRun.close() : drill.phase === "playon" || drill.phase === "thinking" ? drill.finish() : drill.stop()),
         Enter: () => {
-          if (done && drill.practice) lessonRun.again();
+          if (done && drill.practice) (lessonRun.hasWhatIf() ? lessonRun.toWhatIf() : lessonRun.again());
           else if (done) (drill.nextDue() !== null ? drill.next() : drill.again());
         },
       };
@@ -116,7 +120,7 @@
       case "wrong":
         return fmt(t.wrong, { san: f.san ?? "" });
       case "remember":
-        return fmt(tl.remember[lessonVoice(settings.value.review?.voice)], { text: (f.text ?? "").replace(/^./, (c) => c.toLowerCase()) });
+        return tl.rememberTitle[lessonVoice(settings.value.review?.voice)];
       case "weak":
         return fmt(t.weak, { san: f.san ?? "", cls: f.cls ? m.classes[f.cls as MoveClass] : "" });
       case "thinking":
@@ -130,7 +134,9 @@
   const feedbackNext = $derived.by(() => {
     const f = drill.feedback;
     if (drill.phase === "wrong" && f.kind === "wrong") return fmt(t.wrongNext, { better: f.better ?? "" });
-    if (drill.phase === "ask" && drill.arrow) return t.showNext;
+    // The reason below the heading, in the text's color; gone once the move is shown.
+    if (f.kind === "remember" && !drill.arrow) return fmt(tl.remember[lessonVoice(settings.value.review?.voice)], { text: (f.text ?? "").replace(/^./, (c) => c.toLowerCase()) });
+    if (drill.arrow && (drill.phase === "ask" || f.kind === "remember")) return t.showNext;
     if (drill.phase !== "done" && drill.hintSquare) return t.hintPiece;
     if (drill.phase === "playon" && f.kind === "weak" && f.better) return fmt(t.weakNext, { better: f.better });
     return "";
@@ -161,11 +167,10 @@
       <div class="panel-body" use:scrollEdge>
         <div class="section">
           {#if lesson}
-            <button class="btn sm ghost lib-back" title={tl.backTitle} onclick={() => lessonRun.close()}><ChevronLeft size={16} aria-hidden="true" />{tl.back}</button>
-            <ol class="lesson-steps" aria-label={tl.phasesLabel}>
-              <li>{tl.phases.watch}</li>
-              <li aria-current="step">{tl.phases.try}</li>
-            </ol>
+            <div class="lesson-top">
+              <button class="btn sm ghost lib-back" title={tl.backTitle} onclick={() => lessonRun.close()}><ChevronLeft size={16} aria-hidden="true" />{tl.back}</button>
+              <LessonSteps />
+            </div>
           {:else}
             <button class="btn sm ghost lib-back" title={t.backTitle} onclick={() => drill.stop()}><ChevronLeft size={16} aria-hidden="true" />{t.back}</button>
           {/if}
@@ -196,27 +201,40 @@
           <div class="history tr-cards" aria-label={t.cardsLabel}>
             {#each cards as c, i (i)}<span class={c.state}>{c.label}</span>{/each}
           </div>
-          {#if drill.phase !== "done" || drill.feedback.kind === "engineError"}
+          {#if (drill.phase !== "done" && !(drill.feedback.kind === "remember" && drill.arrow)) || drill.feedback.kind === "engineError"}
             <p class="pz-feedback {drill.feedback.tone ?? ''}" aria-live="polite">
               {#if drill.feedback.tone === "ok"}<Check size={18} strokeWidth={2.4} aria-hidden="true" />{:else if drill.feedback.tone === "bad"}<X size={18} strokeWidth={2.4} aria-hidden="true" />{/if}
               {feedbackText}
               {#if drill.feedback.kind === "weak" && drill.feedback.cls}<Badge cls={drill.feedback.cls as MoveClass} />{/if}
             </p>
-            {#if feedbackNext}<p class="pz-due">{feedbackNext}</p>{/if}
           {/if}
-          {#if drill.error && drill.feedback.kind !== "engineError"}<p class="status-error" role="alert">{fmt(t.saveError, { error: drill.error })}</p>{/if}
+          {#if feedbackNext}<p class="pz-due">{feedbackNext}</p>{/if}
+          {#if drill.error && drill.feedback.kind !== "engineError"}<p class="status-error" role="alert">{fmt(t.saveError, { error: drill.error })}</p>
+          {/if}
+          {#if drill.phase !== "done"}
           <p class="tr-moves">
             {#each san.slice(0, drill.ply) as s, i (i)}<span class={isMine(i, side) ? "mine" : "auto"}>{moveText(i, s)}</span>{" "}{/each}
             {#each drill.extra as x, j (j)}<span class={x.engine ? "engine" : "mine"}>{moveText(n + j, x.san)}</span>{" "}{/each}
-            {#if drill.phase === "ask" || drill.phase === "wrong"}<span class="now">{Math.floor(drill.ply / 2) + 1}{drill.ply % 2 === 0 ? "." : "…"}?</span>{/if}
           </p>
+          {/if}
+          {#if drill.phase === "done" && lessonRun.hasWhatIf() && lesson}
+            <h2 class="lesson-h">{tl.whatIf.title}</h2>
+            <WhatIfList />
+          {/if}
           {#if tryExplorer}
             <Explorer fen={tryExplorer.fen} mark={tryExplorer.mark ? { uci: tryExplorer.mark, label: "line" } : null} answersTo={tryExplorer.answersTo} />
           {/if}
         </div>
       </div>
       <footer class="rv-foot tr-foot">
-        {#if drill.phase === "done" && lesson}
+        {#if drill.phase === "done" && lesson && lessonRun.hasWhatIf()}
+          {#if inList}
+            <button class="btn" onclick={() => lessonRun.again()}>{tl.again}</button>
+          {:else}
+            <button class="btn" disabled={adding} onclick={() => void addToList()}>{tl.addToList}</button>
+          {/if}
+          <button class="btn primary tr-next" title={tl.whatIf.startTitle} onclick={() => lessonRun.toWhatIf()}>{tl.whatIf.start}</button>
+        {:else if drill.phase === "done" && lesson}
           {#if inList}
             <button class="btn" onclick={() => lessonRun.again()}>{tl.again}</button>
             <button class="btn primary tr-next" onclick={() => lessonRun.close()}>{tl.toOpening}</button>
@@ -235,8 +253,8 @@
           <button class="btn" title={t.engineHintTitle} disabled={drill.phase !== "playon"} onclick={() => drill.hint()}><Lightbulb aria-hidden="true" />{t.hint}</button>
           <button class="btn" title={t.stopTitle} onclick={() => drill.finish()}>{t.stop}</button>
         {:else}
-          <button class="btn" title={t.hintTitle} disabled={drill.phase === "auto"} onclick={() => drill.hint()}><Lightbulb aria-hidden="true" />{t.hint}</button>
-          <button class="btn" title={t.showTitle} disabled={drill.phase === "auto"} onclick={() => drill.showMove()}>{t.show}</button>
+          <button class="btn" title={t.hintTitle} disabled={drill.phase === "auto"} onclick={() => drill.hint()}><Lightbulb aria-hidden="true" />{t.hint} <span class="kbd">H</span></button>
+          <button class="btn" title={t.showTitle} disabled={drill.phase === "auto"} onclick={() => drill.showMove()}>{t.show} <span class="kbd">S</span></button>
         {/if}
       </footer>
     </aside>

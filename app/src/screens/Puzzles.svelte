@@ -96,7 +96,7 @@
   const difficultyName: Record<Difficulty, string> = { [-1]: m.puzzles.easier, 0: m.puzzles.normal, 1: m.puzzles.harder };
   /** Lichess can be turned on once downloaded (or with Lichess puzzles already in your set). */
   const lichessAvailable = $derived(puzzles.lichessReady || puzzles.all.some((x) => x.source === "lichess"));
-  const ratingText = $derived(puzzles.rating ? `${puzzles.rating.rating}${puzzles.rating.provisional ? "?" : ""}` : null);
+  const ratingText = $derived(puzzles.rating ? (puzzles.rating.provisional ? fmt(m.puzzles.about, { n: puzzles.rating.rating }) : String(puzzles.rating.rating)) : null);
 
   const marks = $derived.by((): SquareMark[] => {
     const sq = puzzles.hintSquare();
@@ -144,7 +144,8 @@
 
   const why = $derived.by(() => {
     const reason = p ? puzzleReason(p) : null;
-    return reason ? (sentences([reason], solver, "great")[0] ?? null) : null;
+    // The solver's side is "you": "your knight attacks their king and rook at once".
+    return reason && p ? (sentences([reason], solver, "great", null, { user: solver, fen: p.fen, uci: p.solution[0] })[0] ?? null) : null;
   });
   const solution = $derived(p ? sanLine(p.fen, p.solution) : "");
   const from = $derived.by(() => {
@@ -353,6 +354,16 @@
 {#if puzzles.category === "endgames"}
 <Endgames />
 {:else}
+<!-- Where the puzzle comes from: your game in the review, or its page on Lichess. -->
+{#snippet openSource()}
+  {#if p?.game}
+    <button class="btn" onclick={openGame}>{m.puzzles.openGame}</button>
+  {:else if p?.source_url && p.id > 0}
+    {@const id = p.id}
+    <button class="btn" title={m.puzzles.openLichessTitle} onclick={() => void ipc.puzzleOpenSource(id)}>{m.puzzles.openLichess}</button>
+  {/if}
+{/snippet}
+
 <section class="screen pz" aria-label={m.puzzles.title}>
   <div class="stage">
     {#if puzzles.error}
@@ -428,8 +439,8 @@
 
   <aside class="panel rv-panel pz-panel" aria-label={m.puzzles.panel}>
     <header class="panel-head pz-head">
-      <!-- The title row: Puzzles | Endgames, at its right the settings button (variant B, owner
-           2026-12-18): it names what runs and carries the number of filters set; the sentence
+      <!-- The title row: Puzzles | Endgames, at its right the settings button:
+           it names what runs and carries the number of filters set; the sentence
            of what is set on hover. It opens the settings in the task's place. -->
       <div class="pz-title">
         <PuzzleCategory />
@@ -472,6 +483,7 @@
           {#if run.phase === "running"}<button class="link-btn" onclick={() => void puzzles.endRun()}>{m.puzzles.runs.set.end} <span class="kbd">Esc</span></button>{/if}
         </p>
       {:else if run}
+        {#if run.phase !== "over"}
         <div class="pz-run" aria-live="off">
           {#if run.info?.seconds}
             <div class="pz-run-stat">
@@ -492,6 +504,8 @@
             </span>
           </div>
         </div>
+        {/if}
+        {#if run.phase !== "running" || run.info?.best}
         <p class="pz-count">
           {#if run.phase === "over"}
             {fmt(m.puzzles.runs.bestWas, { n: run.saved?.best ?? run.info?.best ?? run.score })}
@@ -501,6 +515,7 @@
             {m.puzzles.runs.noBest}
           {/if}
         </p>
+        {/if}
       {/if}
     </header>
 
@@ -513,13 +528,20 @@
       {#if showPuzzle && p}
         <div class="section">
           {#if replaying && run?.replay !== null && run?.replay !== undefined}<p class="pz-replay">{fmt(m.puzzles.runs.replayOf, { n: run.replay + 1 })}</p>{/if}
-          <div class="prompt">{m.puzzles.toMove[solver]}</div>
-          <div class="prompt-sub">{task}</div>
+          {#if finished}
+            <div class="prompt pz-result {feedback.tone ?? ''}" aria-live="polite">{#if feedback.tone === "ok"}<Check size={26} strokeWidth={2.6} aria-hidden="true" />{:else}<X size={26} strokeWidth={2.6} aria-hidden="true" />{/if}{feedback.text}</div>
+          {:else}
+            <div class="prompt">{m.puzzles.toMove[solver]}</div>
+            <div class="prompt-sub">{task}</div>
+            {#if p.source === "game" && p.game && !checked}<p class="pz-origin">{fmt(m.puzzles.fromYours, { name: p.game.opponent })}</p>{/if}
+          {/if}
           {#if hintText && !finished}<p class="pz-hint"><Lightbulb size={16} strokeWidth={2} aria-hidden="true" />{hintText}</p>{/if}
+          {#if !finished}
           <p class="pz-feedback {feedback.tone ?? ''}" aria-live="polite">
             {#if feedback.tone === "ok"}<Check size={18} strokeWidth={2.4} aria-hidden="true" />{:else if feedback.tone === "bad"}<X size={18} strokeWidth={2.4} aria-hidden="true" />{/if}
             {feedback.text}
           </p>
+          {/if}
           {#if resultNote && !checked}<p class="pz-due">{resultNote}</p>{/if}
           {#if finished && puzzles.ratingChange !== null}
             <p class="pz-due">
@@ -538,23 +560,19 @@
             {#if p.source === "game"}
               <div class="label">{m.puzzles.why}</div>
               {#if why}
-                <p class="cur-why main">{#each why.segments as seg, k (k)}{#if "text" in seg}{seg.text}{:else if "move" in seg}<span class="why-mv" class:key={seg.key}>{seg.san}</span>{/if}{/each}</p>
+                <p class="cur-why main">{#each why.segments as seg, k (k)}{seg.text}{/each}</p>
               {:else}
                 <p class="cur-why">{m.puzzles.noReason}</p>
               {/if}
             {:else}
               <p class="pz-from">{p.rating ? fmt(m.puzzles.fromLichessRated, { rating: p.rating }) : m.puzzles.fromLichess}</p>
-              {#if p.source_url && p.id > 0}
-                <div><button class="btn md" title={m.puzzles.openLichessTitle} onclick={() => void ipc.puzzleOpenSource(p.id)}>{m.puzzles.openLichess}</button></div>
-              {/if}
             {/if}
             {#if from}
               <p class="pz-from">{from}</p>
-              <div><button class="btn md" onclick={openGame}>{m.puzzles.openGame}</button></div>
             {/if}
             {#if shownThemes.length}
               <div class="label">{m.puzzles.themes}</div>
-              <div class="pills">{#each shownThemes as t (t)}<span class="chip">{themeName(t)}</span>{/each}</div>
+              <p class="pz-from">{cap(shownThemes.map(themeName).join(", "))}</p>
             {/if}
           </div>
         {/if}
@@ -564,14 +582,14 @@
         {#if run.phase === "over" && !replaying}
           <div class="section pz-run-over">
             {#if isSet}
-              <h2>{m.puzzles.runs.set.over}</h2>
-              <p>
+              <div class="prompt">{m.puzzles.runs.set.over}</div>
+              <p class="prompt-sub">
                 {#if run.items.length < setSize}{m.puzzles.runs.set.ended}{" "}{/if}{fmt(m.puzzles.runs.set.result, { score: run.score, n: run.items.length, clean })}
                 {#if newBest}<b class="pz-new-best">{m.puzzles.runs.newBest}</b>{/if}
               </p>
             {:else}
-              <h2>{m.puzzles.runs.over}</h2>
-              <p>{overReason} {fmt(m.puzzles.runs.result, { score: run.score, n: run.items.length })}{#if newBest}{" "}<b class="pz-new-best">{m.puzzles.runs.newBest}</b>{/if}</p>
+              <div class="prompt num">{fmt(m.puzzles.runs.result, { score: run.score, n: run.items.length })}</div>
+              <p class="prompt-sub">{overReason}{#if newBest}{" "}<b class="pz-new-best">{m.puzzles.runs.newBest}</b>{/if}</p>
               {#if hardest > 0}<p class="meta">{fmt(m.puzzles.runs.reached, { rating: hardest })}</p>{/if}
             {/if}
           </div>
@@ -610,9 +628,10 @@
           </div>
         {/if}
       {:else}
-      <div class="section">
-        <div class="label">{m.puzzles.session}</div>
+      {#if p || puzzles.session.length}
+      <div class="section pz-session">
         {#if puzzles.session.length}
+          <div class="label">{m.puzzles.session}</div>
           <div class="history pz-history">
             {#each puzzles.session as s, i (i)}
               <span class={s.result} title={m.puzzles.results[s.result]}>
@@ -620,12 +639,10 @@
               </span>
             {/each}
           </div>
-        {:else}
-          <p class="meta">{m.puzzles.sessionEmpty}</p>
         {/if}
         <div class="pz-sess-foot">
           <p class="pz-count kvs">
-            {#each ["due", "fresh", "later"] as const as key (key)}
+            {#each (["due", "fresh", "later"] as const).filter((k) => puzzles.counts[k] > 0) as key (key)}
               <span class="count"><b class="num">{puzzles.counts[key].toLocaleString("en-GB")}</b>{m.puzzles.countWords[key]}</span>
             {/each}
           </p>
@@ -636,35 +653,45 @@
       </div>
       {/if}
       {/if}
+      {/if}
     </div>
 
+    {#if inRun || p}
     <footer class="rv-foot pz-foot">
       {#if inRun && run}
         {#if checked}
           <button class="btn" onclick={() => void puzzles.endRun()}>{m.puzzles.runs.end} <span class="kbd">Esc</span></button>
         {:else if puzzles.inSet || replaying}
+          {#if finished}
+            {@render openSource()}
+          {:else}
           <button class="btn" title={puzzles.hint === 0 ? m.puzzles.hintPieceTitle : m.puzzles.hintMoveTitle} disabled={!p || finished || puzzles.hint >= 2} onclick={() => puzzles.hintNext()}>
             <Lightbulb size={20} strokeWidth={2} aria-hidden="true" />{m.puzzles.hint} <span class="kbd">H</span>
           </button>
           <button class="btn" title={m.puzzles.showSolutionTitle} disabled={!p || finished} onclick={() => puzzles.showSolution()}>{m.puzzles.showSolution} <span class="kbd">S</span></button>
+          {/if}
           {#if replaying}
             <button class="btn" class:primary={finished} onclick={() => puzzles.endReplay()}>{m.puzzles.runs.replayBack} <span class="kbd">Esc</span></button>
-          {:else}
-            <button class="btn" class:primary={finished} disabled={!finished} onclick={() => void puzzles.next()}>{m.puzzles.next} <span class="kbd">Space</span></button>
+          {:else if finished}
+            <button class="btn primary" onclick={() => void puzzles.next()}>{m.puzzles.next} <span class="kbd">Space</span></button>
           {/if}
         {:else}
           <button class="btn primary" disabled={!run.info?.ready || run.phase === "starting" || puzzles.fetching} onclick={() => void puzzles.startRun()}>
             {run.phase === "over" ? m.puzzles.runs.again : m.puzzles.runs.start} <span class="kbd">Enter</span>
           </button>
         {/if}
+      {:else if finished && p}
+        {@render openSource()}
+        <button class="btn primary" onclick={() => puzzles.next()}>{m.puzzles.next} <span class="kbd">Space</span></button>
       {:else}
         <button class="btn" title={puzzles.hint === 0 ? m.puzzles.hintPieceTitle : m.puzzles.hintMoveTitle} disabled={!p || finished || puzzles.hint >= 2} onclick={() => puzzles.hintNext()}>
           <Lightbulb size={20} strokeWidth={2} aria-hidden="true" />{m.puzzles.hint} <span class="kbd">H</span>
         </button>
         <button class="btn" title={m.puzzles.showSolutionTitle} disabled={!p || finished} onclick={() => puzzles.showSolution()}>{m.puzzles.showSolution} <span class="kbd">S</span></button>
-        <button class="btn" class:primary={finished} disabled={!p} onclick={() => puzzles.next()}>{finished ? m.puzzles.next : m.puzzles.skip} <span class="kbd">Space</span></button>
+        <button class="btn" disabled={!p} onclick={() => puzzles.next()}>{m.puzzles.skip} <span class="kbd">Space</span></button>
       {/if}
     </footer>
+    {/if}
   </aside>
 </section>
 {/if}

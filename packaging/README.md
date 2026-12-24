@@ -58,15 +58,17 @@ packaging/arch/build.sh -si
 Builds the committed state (`HEAD`) of this repository, in a neutral folder
 (`/var/tmp/luft-pkg`, or `LUFT_PKG_DIR`): makepkg writes its build folder into the package's
 `.BUILDINFO`, and the build remaps Rust's source paths (`packaging/release-env.sh`), so no path
-of yours ends up in the package. Check it with `publish/check.sh --binaries`. `namcap` notes the reference to
+of yours ends up in the package. `namcap` notes the reference to
 `$startdir`: that is how a local package finds its sources; a package for the AUR would use the
 git repository with a tag instead.
 
 ## AUR
 
 `aur/PKGBUILD` is the package for the AUR: the same build as `arch/`, but from the release's
-source archive on GitHub (`archive/refs/tags/v<version>.tar.gz`). Steps for a release:
-[`docs/releasing.md`](../docs/releasing.md#making-a-release-by-hand).
+source archive on GitHub (`archive/refs/tags/v<version>.tar.gz`). After a release: the sha256 of
+GitHub's archive of the tag into `sha256sums` (GitHub packs it itself, so a local `git archive`
+gives a different file), `makepkg --printsrcinfo > .SRCINFO`, one build with `makepkg`, then both
+files to the AUR.
 
 ## License texts
 

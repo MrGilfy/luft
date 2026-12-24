@@ -4,6 +4,7 @@
 //! the Openings screen, and never while Play is open (rule 1).
 
 use luft_core::{
+    deviations::{self, Deviation},
     engine,
     explain::idea,
     library::{self, Card, Opening, SearchResult, Side},
@@ -40,14 +41,16 @@ pub async fn library_opening(id: String) -> CmdResult<Opening> {
     blocking(move || library::opening(&id).ok_or_else(|| format!("unknown opening {id}"))).await
 }
 
-/// An opening lesson (docs/opening-lessons-plan.md): the line it teaches (the main line, with
-/// your answer where it needs one), the side it is learned as, and what each move does. Only for
+/// An opening lesson: the line it teaches (the main line, with
+/// your answer where it needs one), the side it is learned as, what each move does, and what
+/// opponents often play instead. Only for
 /// the library's openings; the sentences are made in the UI.
 #[derive(Serialize)]
 pub struct Lesson {
     pub side: &'static str,
     pub uci: Vec<String>,
     pub ideas: Vec<idea::MoveIdea>,
+    pub deviations: Vec<Deviation>,
 }
 
 #[tauri::command]
@@ -57,7 +60,7 @@ pub async fn opening_lesson(id: String) -> CmdResult<Lesson> {
         let uci = library::lesson_line(&id).ok_or_else(|| format!("no lesson for {id}"))?;
         let ideas = idea::line_ideas(&uci)?;
         let side = if o.main.side == Side::White { "white" } else { "black" };
-        Ok(Lesson { side, uci, ideas })
+        Ok(Lesson { side, uci, ideas, deviations: deviations::of(&id) })
     })
     .await
 }
@@ -114,7 +117,8 @@ pub async fn learned_finish(app: AppHandle, attempt: LearnedAttempt) -> CmdResul
 /// One step of playing on against Stockfish after a line.
 #[derive(Clone, Debug, Serialize)]
 pub struct PlayOnStep {
-    /// Your move's class, judged like Retry; `None` when no move was given.
+    /// Your move's class, judged like a game's moves in the review (same model and limits);
+    /// `None` when no move was given.
     pub class: Option<MoveClass>,
     /// Accepted from Good upwards.
     pub accepted: bool,

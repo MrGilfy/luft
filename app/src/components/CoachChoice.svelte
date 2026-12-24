@@ -49,7 +49,7 @@
         <span class="coach-portrait none" aria-hidden="true"><MessageSquareText size={compact ? 26 : 34} strokeWidth={1.6} /></span>
       {/if}
       <span class="coach-option-text">
-        <span class="coach-option-name">{c.name}{#if chosen === c.value && !compact}<span class="coach-chosen">{m.coaches.chosen}</span>{/if}</span>
+        <span class="coach-option-name">{c.name}</span>
         <span class="coach-option-desc">{compact ? c.short : c.description}</span>
         {#if !compact}<span class="coach-option-sample">“{c.sample}”</span>{/if}
       </span>

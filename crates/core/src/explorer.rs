@@ -2,8 +2,8 @@
 //! rating band and a time control, with White wins, draws and Black wins per move.
 //!
 //! The tree is built from a month of Lichess's rated games (database.lichess.org, CC0) by
-//! `tools/explorer-build`, published as a file of its own and only read by the app
-//! (docs/opening-explorer-plan.md). This module holds what both sides share: the slices, the
+//! `tools/explorer-build`, published as a file of its own and only read by the app.
+//! This module holds what both sides share: the slices, the
 //! position key, the move code, the counting and the file format.
 //!
 //! **The file** (little-endian), zstd-compressed on disk:

@@ -18,9 +18,10 @@ mod explorer;
 mod live;
 mod openings;
 mod play;
+mod play_on;
 mod puzzles;
 mod runs;
-mod retry;
+mod better;
 #[cfg(feature = "rule2-selftest")]
 mod selftest;
 mod shortcuts;
@@ -40,6 +41,12 @@ use tauri::{LogicalPosition, LogicalSize, Manager, WebviewUrl, webview::WebviewB
 
 use state::AppState;
 
+/// `tauri dev`, or any build with debug assertions: it keeps its data in directories of its own.
+#[cfg_attr(feature = "rule2-selftest", allow(dead_code))]
+const fn development() -> bool {
+    cfg!(debug_assertions) || tauri::is_dev()
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
@@ -49,6 +56,7 @@ fn main() {
             commands::settings_get,
             commands::settings_set,
             commands::app_info,
+            commands::sound_failed,
             commands::account_verify,
             commands::engine_probe,
             commands::play_show,
@@ -73,11 +81,13 @@ fn main() {
             games::live_stop,
             games::game_review,
             games::explain_moves,
+            games::move_ideas,
+            games::coach_past,
+            games::coach_remember,
             games::analysis_status,
             games::analysis_prefer,
             games::analysis_hold,
             games::analysis_stop,
-            games::retry_check,
             games::better_line,
             puzzles::puzzles_list,
             puzzles::puzzle_check,
@@ -88,6 +98,7 @@ fn main() {
             puzzles::puzzle_weak_themes,
             insights::insights_report,
             insights::insights_analyze,
+            insights::insights_update,
             puzzles::puzzle_open_source,
             update::update_check,
             update::update_open,
@@ -127,10 +138,17 @@ fn main() {
             openings::unlearn_line,
             openings::learned_finish,
             openings::opening_play_on,
+            play_on::review_play_on,
+            play_on::review_play_on_look,
+            play_on::review_play_on_stop,
         ])
         .setup(|app| {
             #[cfg(not(feature = "rule2-selftest"))]
-            let paths = AppPaths::discover().ok_or("could not determine the user's directories")?;
+            let paths = if development() { AppPaths::discover_dev() } else { AppPaths::discover() }.ok_or("could not determine the user's directories")?;
+            #[cfg(not(feature = "rule2-selftest"))]
+            if development() {
+                eprintln!("[paths] development build: data in {}", paths.data_dir().display());
+            }
             // The self-test build never touches the user's settings, games or logins.
             #[cfg(feature = "rule2-selftest")]
             let paths = selftest::paths();
@@ -157,6 +175,7 @@ fn main() {
                 store: Mutex::new(store),
                 sync: sync::Sync::default(),
                 live: live::Live::default(),
+                play_on: play_on::PlayOn::default(),
                 analysis: analysis::Analysis::default(),
                 lichess_db: lichess_db::LichessDb::default(),
                 explorer: explorer::Explorer::default(),

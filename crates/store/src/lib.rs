@@ -10,6 +10,7 @@
 
 mod analysis;
 mod catalogue;
+mod coach;
 mod insert;
 mod insights;
 mod learned;
@@ -21,12 +22,13 @@ mod sync;
 
 use std::{path::Path, time::Duration};
 
-use rusqlite::Connection;
+use rusqlite::{Connection, OpenFlags};
 
 pub use catalogue::{Catalogue, CatalogueInfo, ImportStats, Pick, SourceFile};
 pub use analysis::{AnalysisKey, EngineConfig, StoredLines, StoredReview};
+pub use coach::{CoachPast, SaidLines};
 pub use insert::{ImportedVia, InsertStats, SyncUpdate};
-pub use insights::InsightOptions;
+pub use insights::{InsightOptions, OutdatedGames};
 pub use learned::{LearnedAttempt, LearnedLine, NewLine};
 pub use puzzles::{AttemptResult, GamePuzzle, PuzzleRow, PuzzleScan, RatingState, StoredPuzzle};
 pub use endgames::{EndgameAttempt, EndgamePosition, EndgameProgress, ScanGame};
@@ -49,6 +51,7 @@ const MIGRATIONS: &[&str] =
         include_str!("../migrations/0011_endgames.sql"),
         include_str!("../migrations/0012_openings.sql"),
         include_str!("../migrations/0013_learned_lines.sql"),
+        include_str!("../migrations/0014_coach_lines.sql"),
     ];
 
 #[derive(Debug, thiserror::Error)]
@@ -67,6 +70,9 @@ pub enum StoreError {
 
 pub type Result<T> = std::result::Result<T, StoreError>;
 
+/// How long to wait for another connection to the same file.
+const BUSY: Duration = Duration::from_secs(10);
+
 pub struct Store {
     conn: Connection,
 }
@@ -78,11 +84,22 @@ impl Store {
             std::fs::create_dir_all(dir)?;
         }
         let conn = Connection::open(path)?;
+        conn.busy_timeout(BUSY)?;
         conn.pragma_update(None, "journal_mode", "WAL")?;
         let found: u32 = conn.pragma_query_value(None, "user_version", |row| row.get(0))?;
         if found > 0 && found < MIGRATIONS.len() as u32 {
             backup(&conn, path, found)?;
         }
+        Self::init(conn)
+    }
+
+    /// A copy in memory, for tools that only read: the file is never changed and never raised to a
+    /// newer schema, so the app that wrote it can still open it.
+    pub fn open_copy(path: &Path) -> Result<Self> {
+        let file = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        file.busy_timeout(BUSY)?;
+        let mut conn = Connection::open_in_memory()?;
+        rusqlite::backup::Backup::new(&file, &mut conn)?.run_to_completion(1000, Duration::from_millis(5), None)?;
         Self::init(conn)
     }
 
@@ -92,7 +109,7 @@ impl Store {
     }
 
     fn init(mut conn: Connection) -> Result<Self> {
-        conn.busy_timeout(Duration::from_secs(10))?;
+        conn.busy_timeout(BUSY)?;
         conn.pragma_update(None, "foreign_keys", true)?;
         conn.pragma_update(None, "synchronous", "NORMAL")?;
         migrate(&mut conn)?;
@@ -117,8 +134,7 @@ fn backup(conn: &Connection, path: &Path, schema: u32) -> Result<()> {
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis());
     let prefix = format!("{name}.backup-");
     let target = dir.join(format!("{prefix}{now:013}-v{schema}"));
-    let target_str = target.to_str().ok_or_else(|| StoreError::Backup("path is not UTF-8".into()))?;
-    conn.execute("VACUUM INTO ?1", [target_str]).map_err(|e| StoreError::Backup(e.to_string()))?;
+    copy_to(conn, &target, schema)?;
     let mut old: Vec<_> = std::fs::read_dir(dir)?
         .filter_map(|e| e.ok())
         .map(|e| e.path())
@@ -130,6 +146,28 @@ fn backup(conn: &Connection, path: &Path, schema: u32) -> Result<()> {
         let _ = std::fs::remove_file(p);
     }
     Ok(())
+}
+
+/// Writes the copy and reads it back; one that is not whole does not stay.
+fn copy_to(conn: &Connection, target: &Path, schema: u32) -> Result<()> {
+    let failed = |e: String| StoreError::Backup(e);
+    if target.exists() {
+        return Err(failed(format!("{} is already there", target.display())));
+    }
+    let name = target.to_str().ok_or_else(|| failed("path is not UTF-8".into()))?;
+    let written = conn.execute("VACUUM INTO ?1", [name]).and_then(|_| {
+        let copy = Connection::open_with_flags(target, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        let found: u32 = copy.pragma_query_value(None, "user_version", |r| r.get(0))?;
+        let check: String = copy.query_row("PRAGMA quick_check(1)", [], |r| r.get(0))?;
+        Ok(if found == schema { check } else { format!("schema {found} instead of {schema}") })
+    });
+    let problem = match written {
+        Ok(check) if check == "ok" => return Ok(()),
+        Ok(check) => check,
+        Err(e) => e.to_string(),
+    };
+    let _ = std::fs::remove_file(target);
+    Err(failed(problem))
 }
 
 fn migrate(conn: &mut Connection) -> Result<()> {
@@ -223,6 +261,78 @@ mod tests {
         assert_eq!(v, 3);
     }
 
+    /// A database as the first `n` migrations left it, with one account in it that is only in
+    /// the write-ahead log.
+    fn old_database(path: &Path, n: usize) -> Connection {
+        let conn = Connection::open(path).unwrap();
+        conn.pragma_update(None, "journal_mode", "WAL").unwrap();
+        for sql in &MIGRATIONS[..n] {
+            conn.execute_batch(sql).unwrap();
+        }
+        conn.pragma_update(None, "user_version", n as u32).unwrap();
+        conn.execute_batch("CREATE TABLE marker (text TEXT); INSERT INTO marker VALUES ('kept')").unwrap();
+        conn
+    }
+
+    fn marker(conn: &Connection) -> String {
+        conn.query_row("SELECT text FROM marker", [], |r| r.get(0)).unwrap()
+    }
+
+    #[test]
+    fn backs_up_everything_before_every_kind_of_step() {
+        for n in 1..MIGRATIONS.len() {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("luft.sqlite");
+            // Still open elsewhere, so nothing was written back into the main file yet.
+            let other = old_database(&path, n);
+            let store = Store::open(&path).unwrap();
+            assert_eq!(store.schema_version().unwrap(), MIGRATIONS.len() as u32);
+            assert_eq!(marker(&store.conn), "kept");
+            let kept = backups(dir.path());
+            assert_eq!(kept.len(), 1, "schema {n}: {kept:?}");
+            let copy = Connection::open(dir.path().join(&kept[0])).unwrap();
+            assert_eq!(copy.pragma_query_value(None, "user_version", |r| r.get::<_, u32>(0)).unwrap(), n as u32);
+            assert_eq!(marker(&copy), "kept");
+            drop(other);
+        }
+    }
+
+    #[test]
+    fn a_backup_never_writes_over_another_and_a_bad_one_does_not_stay() {
+        let dir = tempfile::tempdir().unwrap();
+        let conn = old_database(&dir.path().join("luft.sqlite"), 3);
+        let target = dir.path().join("copy");
+        std::fs::write(&target, "something else").unwrap();
+        assert!(matches!(copy_to(&conn, &target, 3), Err(StoreError::Backup(_))));
+        assert_eq!(std::fs::read_to_string(&target).unwrap(), "something else");
+        let target = dir.path().join("wrong");
+        assert!(matches!(copy_to(&conn, &target, 4), Err(StoreError::Backup(_))));
+        assert!(!target.exists());
+        assert!(copy_to(&conn, &dir.path().join("missing").join("copy"), 3).is_err());
+    }
+
+    #[test]
+    fn a_copy_for_reading_leaves_the_file_as_it_is() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("luft.sqlite");
+        drop(old_database(&path, 13));
+        let before = std::fs::read(&path).unwrap();
+        let store = Store::open_copy(&path).unwrap();
+        assert_eq!(store.schema_version().unwrap(), MIGRATIONS.len() as u32);
+        assert_eq!(marker(&store.conn), "kept");
+        store.conn.execute("DELETE FROM marker", []).unwrap();
+        assert!(std::fs::read(&path).unwrap() == before);
+        assert!(backups(dir.path()).is_empty());
+        // Also while the app has it open, with what is only in the log.
+        let app = Connection::open(&path).unwrap();
+        app.execute("UPDATE marker SET text = 'new'", []).unwrap();
+        assert_eq!(marker(&Store::open_copy(&path).unwrap().conn), "new");
+        assert_eq!(app.pragma_query_value(None, "user_version", |r| r.get::<_, u32>(0)).unwrap(), 13);
+        // No file: an error, and none is made.
+        assert!(Store::open_copy(&dir.path().join("none.sqlite")).is_err());
+        assert!(!dir.path().join("none.sqlite").exists());
+    }
+
     #[test]
     fn migrates_an_empty_database() {
         let store = Store::open_in_memory().unwrap();
@@ -309,7 +419,7 @@ mod tests {
         )
         .unwrap();
         let schema = |c: &Connection| -> Vec<String> {
-            c.prepare("SELECT sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'puzzle_run%' AND name NOT LIKE 'endgame_%' AND name NOT LIKE 'repertoire_%' AND name NOT LIKE 'explorer_%' AND name NOT LIKE 'learned_%' ORDER BY name")
+            c.prepare("SELECT sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'puzzle_run%' AND name NOT LIKE 'endgame_%' AND name NOT LIKE 'repertoire_%' AND name NOT LIKE 'explorer_%' AND name NOT LIKE 'learned_%' AND name NOT LIKE 'coach_%' ORDER BY name")
                 .unwrap()
                 .query_map([], |r| r.get(0))
                 .unwrap()
@@ -349,7 +459,7 @@ mod tests {
         )
         .unwrap();
         let schema = |c: &Connection| -> Vec<String> {
-            c.prepare("SELECT sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'endgame_%' AND name NOT LIKE 'repertoire_%' AND name NOT LIKE 'explorer_%' AND name NOT LIKE 'learned_%' ORDER BY name")
+            c.prepare("SELECT sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'endgame_%' AND name NOT LIKE 'repertoire_%' AND name NOT LIKE 'explorer_%' AND name NOT LIKE 'learned_%' AND name NOT LIKE 'coach_%' ORDER BY name")
                 .unwrap()
                 .query_map([], |r| r.get(0))
                 .unwrap()
@@ -399,6 +509,36 @@ mod tests {
     }
 
     #[test]
+    fn migration_14_adds_the_coach_lines_and_changes_nothing_else() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("luft.sqlite");
+        let mut conn = Connection::open(&path).unwrap();
+        let tx = conn.transaction().unwrap();
+        for sql in &MIGRATIONS[..13] {
+            tx.execute_batch(sql).unwrap();
+        }
+        tx.pragma_update(None, "user_version", 13).unwrap();
+        tx.commit().unwrap();
+        let schema = |c: &Connection| -> Vec<String> {
+            c.prepare("SELECT sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'coach_%' ORDER BY name")
+                .unwrap()
+                .query_map([], |r| r.get(0))
+                .unwrap()
+                .collect::<std::result::Result<_, _>>()
+                .unwrap()
+        };
+        let before = schema(&conn);
+        drop(conn);
+        let store = Store::open(&path).unwrap();
+        assert_eq!(store.schema_version().unwrap(), MIGRATIONS.len() as u32);
+        assert_eq!(schema(&store.conn), before, "the existing tables and indexes are unchanged");
+        let lines: i64 = store.conn.query_row("SELECT COUNT(*) FROM coach_lines", [], |r| r.get(0)).unwrap();
+        assert_eq!(lines, 0);
+        let backups = std::fs::read_dir(dir.path()).unwrap().filter(|e| e.as_ref().unwrap().file_name().to_string_lossy().ends_with("-v13")).count();
+        assert_eq!(backups, 1, "backed up before migrating");
+    }
+
+    #[test]
     fn migration_13_drops_the_unused_tables_of_12_adds_the_learned_lines_and_changes_nothing_else() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("luft.sqlite");
@@ -416,7 +556,7 @@ mod tests {
         )
         .unwrap();
         let schema = |c: &Connection| -> Vec<String> {
-            c.prepare("SELECT sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'repertoire_%' AND name NOT LIKE 'explorer_%' AND name NOT LIKE 'learned_%' ORDER BY name")
+            c.prepare("SELECT sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'repertoire_%' AND name NOT LIKE 'explorer_%' AND name NOT LIKE 'learned_%' AND name NOT LIKE 'coach_%' ORDER BY name")
                 .unwrap()
                 .query_map([], |r| r.get(0))
                 .unwrap()
@@ -426,7 +566,7 @@ mod tests {
         let before = schema(&conn);
         drop(conn);
         let mut store = Store::open(&path).unwrap();
-        assert_eq!(store.schema_version().unwrap(), 13);
+        assert_eq!(store.schema_version().unwrap(), MIGRATIONS.len() as u32);
         assert_eq!(schema(&store.conn), before, "the other tables and indexes are unchanged");
         let tables: Vec<String> = store
             .conn

@@ -2,7 +2,7 @@
 //! from the engine evaluation and the player's rating.
 //!
 //! Model: `1 / (1 + exp(−k · cp))`, cp from the player's point of view, with the slope `k`
-//! depending on the player's rating and the speed of the game. Fitted with `tools/ep-fit` on the
+//! depending on the player's rating and the speed of the game. Fitted on the
 //! Lichess open database (CC0); method: `docs/review.md`. Mate counts as 1 or 0.
 
 use serde::{Deserialize, Serialize};
@@ -11,14 +11,18 @@ use crate::{game::TimeClass, uci::Score};
 
 /// Version of the model and the classification rules, stored with every analysis
 /// (`analyses.model_version`); a new version analyses the games again.
-/// 1: fitted model. 2: steepness 1.5 and the tuned special classes (docs/review.md).
+/// 1: fitted model. 2: steepness 1.5 and new limits for the special classes.
 /// 3: key moments are every Mistake, Miss, Blunder, Brilliant and Great of both players.
-/// 4: tuning round 2: no Great for a plain recapture, stricter Brilliant, accuracy blend 0.75.
+/// 4: no Great for a plain recapture, stricter Brilliant, accuracy blend 0.75.
 /// 5: every position on a named opening line is book; no problem class in decided positions.
 /// 6: Best only for the engine's move or a move evaluated at least as well.
-pub const MODEL_VERSION: u32 = 6;
+/// 7: where the searches before and after a move contradict each other, the one after it decides.
+/// 8: Brilliant for a move that offers a piece, taken or not, and loses at most 0.02.
+/// 9: allowing a mate in at most three moves is a Mistake in a lost position too.
+/// 10: letting an own mate in at most three moves go is a Miss in a won position too.
+pub const MODEL_VERSION: u32 = 10;
 
-/// Default steepness (k × factor): tuned against the comparison set, round 1.
+/// Default steepness (k × factor).
 pub const DEFAULT_STEEPNESS: f64 = 1.5;
 
 pub trait ExpectedPoints {
@@ -73,8 +77,7 @@ pub const RAPID: Slope = Slope { k_at_1500: 0.002_286_4, k_per_1000: 0.001_113_1
 /// The fitted model for one game's speed.
 pub struct FittedModel {
     slope: Slope,
-    /// Multiplies k (1.0 = as fitted). A tuning knob for the comparison set: the reference
-    /// tools may use a steeper curve than the outcomes on Lichess show.
+    /// Multiplies k (1.0 = as fitted).
     steepness: f64,
 }
 

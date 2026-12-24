@@ -17,6 +17,7 @@
   import OpeningDrill from "../components/OpeningDrill.svelte";
   import Explorer from "../components/Explorer.svelte";
   import OpeningLesson from "../components/OpeningLesson.svelte";
+  import LessonWhatIf from "../components/LessonWhatIf.svelte";
   import GraduationCap from "@lucide/svelte/icons/graduation-cap";
   import SidePawn from "../components/SidePawn.svelte";
   import Choice from "../components/Choice.svelte";
@@ -108,6 +109,8 @@
         if (p.has("try")) lessonRun.toTry();
         // `&done`: Try played to its end (the lesson's last screen).
         if (p.has("done")) drill.devSkip();
+        // `&whatif`: the list of their other moves, `&whatif=0` the first of them.
+        if (p.has("whatif")) lessonRun.toWhatIf(p.get("whatif") ? Number(p.get("whatif")) : null);
         // `&moves=N`: N of your moves in Try played right (the explorer's answers to the last).
         const moves = Number(p.get("moves") ?? 0);
         void (async () => {
@@ -161,6 +164,8 @@
 
 {#if drill.active()}
   <OpeningDrill />
+{:else if lessonRun.active() && lessonRun.phase === "whatIf"}
+  <LessonWhatIf />
 {:else if lessonRun.active()}
   <OpeningLesson />
 {:else if op.opening && line}
@@ -199,24 +204,12 @@
               <button class:mine={isMine(i, op.learnSide)} class:answer aria-current={i + 1 === op.ply ? "true" : undefined} title={answer ? t.yourAnswerTitle : undefined} onclick={() => op.goTo(i + 1)}>{moveText(i, san)}{#if answer}<span class="lib-answer">{t.yourAnswer}</span>{/if}</button>
             {/each}
           </div>
+          {#if op.variation}<button class="link-btn" onclick={() => op.show(null)}>{t.toMain}</button>{/if}
           <div class="lib-learn-as">
             <span class="lib-learn-as-label">{t.learnAs}</span>
             <Choice inline label={t.learnAs} options={(["white", "black"] as const).map((s) => ({ value: s, label: m.games.sides[s], title: t.learnAsSides[s] }))} value={op.learnSide} onchange={(s) => op.setLearnSide(s)}>
               {#snippet item(o)}<span><SidePawn side={o.value} label={null} size="sm" />{o.label}</span>{/snippet}
             </Choice>
-          </div>
-          <div class="lib-learn">
-            {#if canLesson}
-              <button class="btn md primary" title={t.learnNowTitle} onclick={learnNow}><GraduationCap size={16} strokeWidth={2.2} aria-hidden="true" />{t.learnNow}</button>
-            {/if}
-            {#if learnedNow}
-              {@const id = learnedNow.id}
-              <span class="lib-learned"><Check size={18} strokeWidth={2.4} aria-hidden="true" />{t.learned}</span>
-              <button class="btn sm ghost" title={t.removeTitle} disabled={op.busy} onclick={() => void op.unlearn(id)}>{t.remove}</button>
-            {:else}
-              <button class="btn md" class:primary={!canLesson} title={t.learnTitle} disabled={op.busy} onclick={() => void op.learn()}><Plus size={16} strokeWidth={2.4} aria-hidden="true" />{t.learn}</button>
-            {/if}
-            {#if op.variation}<button class="lib-link" onclick={() => op.show(null)}>{t.toMain}</button>{/if}
           </div>
           <Explorer fen={board.fen} mark={op.ply < shown.uci.length ? { uci: shown.uci[op.ply], label: "line" } : null} />
         </div>
@@ -244,6 +237,18 @@
           </div>
         {/if}
       </div>
+          <footer class="rv-foot lib-foot">
+            {#if canLesson}
+              <button class="btn primary" title={t.learnNowTitle} onclick={learnNow}><GraduationCap size={16} strokeWidth={2.2} aria-hidden="true" />{t.learnNow}</button>
+            {/if}
+            {#if learnedNow}
+              {@const id = learnedNow.id}
+              <span class="lib-learned"><Check size={18} strokeWidth={2.4} aria-hidden="true" />{t.learned}</span>
+              <button class="btn" title={t.removeTitle} disabled={op.busy} onclick={() => void op.unlearn(id)}>{t.remove}</button>
+            {:else}
+              <button class="btn" class:primary={!canLesson} title={t.learnTitle} disabled={op.busy} onclick={() => void op.learn()}><Plus size={16} strokeWidth={2.4} aria-hidden="true" />{t.learn}</button>
+            {/if}
+          </footer>
     </aside>
   </section>
 {:else}
@@ -257,18 +262,20 @@
             {t.tabs.train}{#if due}<span class="tab-count num" aria-label={fmt(t.dueCount, { n: due })}>{due}</span>{/if}
           </button>
         </div>
-        {#if op.tab === "library"}{@render sideSwitch()}{/if}
-      </header>
-
-      {#if op.error}<p class="status-error lib-none" role="alert">{fmt(t.loadError, { error: op.error })}</p>{/if}
-
-      {#if op.tab === "library"}
+        {#if op.tab === "library"}
         <div class="lib-search">
           <label class="search">
             <Search aria-hidden="true" />
             <input class="field" type="search" placeholder={t.search} aria-label={t.search} value={op.query} oninput={(e) => op.setQuery(e.currentTarget.value)} />
           </label>
         </div>
+          {@render sideSwitch()}
+        {/if}
+      </header>
+
+      {#if op.error}<p class="status-error lib-none" role="alert">{fmt(t.loadError, { error: op.error })}</p>{/if}
+
+      {#if op.tab === "library"}
         {#if op.query.trim()}
           {@const r = op.results}
           {#if r}
@@ -296,8 +303,11 @@
           {/each}
         {/if}
       {:else if !op.learned.length}
-        <p class="tr-empty">{t.trainEmpty}</p>
-        <button class="btn md tr-open" onclick={() => op.setTab("library")}>{t.openLibrary}</button>
+        <div class="page-empty">
+          <h2>{t.trainEmptyTitle}</h2>
+          <p>{t.trainEmpty}</p>
+          <button class="btn md primary" onclick={() => op.setTab("library")}>{t.openLibrary}</button>
+        </div>
       {:else}
         <div class="tr-top">
           <span class="tr-due-count">

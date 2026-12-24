@@ -6,7 +6,7 @@ import { loadPool, savePool } from "./ratingPool";
 import { app } from "./app.svelte";
 import { games } from "./games.svelte";
 import { timeClassesOf, type TimeGroup } from "./games.svelte";
-import { ipc, type GameFilter, type InsightsPayload, type Side, type Source } from "./ipc";
+import { ipc, type AnalysisStatus, type GameFilter, type InsightsPayload, type OutdatedGames, type Side, type Source } from "./ipc";
 import { migratePeriod, periodRange, type Period } from "./period";
 
 export type Tab = "overview" | "accuracy" | "results" | "openings" | "time" | "motifs";
@@ -60,6 +60,17 @@ export type Sample = "counts" | "few" | "ok";
 /** How a number from `n` games may be shown. */
 export function sample(n: number): Sample {
   return n < 5 ? "counts" : n < 10 ? "few" : "ok";
+}
+
+/** What the line about earlier ratings offers: nothing to say (`none`), only the numbers without
+ *  an engine (`plain`), the button while some games are not asked for yet or the background was
+ *  stopped (`ask`), else whether the update runs or is paused. */
+export function updateState(o: OutdatedGames, s: AnalysisStatus, noEngine: boolean): "none" | "plain" | "ask" | "held" | "running" {
+  if (o.games === 0) return "none";
+  if (noEngine) return "plain";
+  const stopped = s.state === "idle" && s.queued === 0;
+  if (o.waiting < o.games || stopped) return "ask";
+  return s.held ? "held" : "running";
 }
 
 export function toFilter(f: InsightFilters, now = Date.now()): GameFilter {
@@ -182,6 +193,13 @@ class InsightsStore {
 
   async analyzeRest() {
     this.requested = (await ipc.insightsAnalyze(toFilter(this.filters))) ?? 0;
+    void this.reload();
+  }
+
+  /** "Update all": the games with an earlier rating, in the background. */
+  async updateAll() {
+    this.requested = null;
+    await ipc.insightsUpdate(toFilter(this.filters));
     void this.reload();
   }
 

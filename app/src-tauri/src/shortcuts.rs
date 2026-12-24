@@ -82,8 +82,7 @@ pub fn install(app: AppHandle, window: &Window) -> tauri::Result<()> {
 }
 
 /// Windows: not yet implemented natively (WebView2's `AcceleratorKeyPressed` on each play view's
-/// controller, to be built and tested with the Windows VM on the main machine). Until then the
-/// keys work while Luft's own UI has the focus (the play bar), and the buttons always work.
+/// controller). Until then the keys work while Luft's own UI has the focus (the play bar), and the buttons always work.
 #[cfg(windows)]
 pub fn install(_app: AppHandle, _window: &Window) -> tauri::Result<()> {
     Ok(())

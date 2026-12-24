@@ -1,10 +1,10 @@
 //! The Game Review: from the engine lines of every position of a game to expected points,
 //! move classes, accuracy, phases and key moments. Pure logic, no engine and no database: the
-//! analysis runner feeds it the searched lines, the comparison tool and the app use the result.
+//! analysis runner feeds it the searched lines.
 //!
 //! The rules follow chess.com's public description (expected points lost against the best
-//! move; Brilliant, Great, Miss in words), with our own model and our own start values, tuned
-//! against reference reviews (`docs/review.md`). Accuracy follows the method Lichess
+//! move; Brilliant, Great, Miss in words), with our own model and our own limits
+//! (`docs/review.md`). Accuracy follows the method Lichess
 //! documents (`accuracy.rs`), phases its divider (`phases.rs`).
 
 pub mod accuracy;
@@ -12,7 +12,7 @@ pub mod ep_model;
 pub mod phases;
 
 use serde::{Deserialize, Serialize};
-use shakmaty::{CastlingMode, Chess, Color, Move, Position, Role, fen::Fen, uci::UciMove};
+use shakmaty::{CastlingMode, Chess, Color, Move, Position, Role, Square, fen::Fen, uci::UciMove};
 
 pub use ep_model::{ExpectedPoints, FittedModel, LichessCurve};
 
@@ -110,7 +110,7 @@ impl Thresholds {
     }
 }
 
-/// Start values of the special classes; tuned against the comparison set. "Generosity" makes
+/// The limits of the special classes. "Generosity" makes
 /// the conditions easier for lower ratings: g = (1500 − rating) / 1000, clamped to −0.6..0.9.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Special {
@@ -122,16 +122,15 @@ pub struct Special {
     pub great_recaptures: bool,
     /// Great: … unless more than one piece can recapture (choosing the right one can be Great).
     pub great_choice_recaptures: bool,
-    /// Brilliant: material the mover is down after the sacrifice (pawn units).
-    pub sacrifice_material: i32,
-    /// Brilliant: the mover stands at least this well after the sacrifice (pawns): a sacrifice
-    /// that only holds the balance is not Brilliant.
+    /// Brilliant: the opponent can win a piece (no pawn) by a capture worth at least this much
+    /// more than the move itself took (pawn units).
+    pub brilliant_offer: i32,
+    /// Brilliant: the move loses at most this many expected points.
+    pub brilliant_max_loss: f64,
+    /// Brilliant: the mover stands at least this well after the move (pawns).
     pub brilliant_min_after: f64,
-    /// Brilliant: not when the game is already won: the mover stood this well (pawns) before
-    /// the opponent's last move, or keeps it with the best other move.
-    pub brilliant_won: f64,
-    /// Brilliant: the best other move is at least this much worse (pawns).
-    pub brilliant_alternative_gap: f64,
+    /// Brilliant: not when the best other move already stands this well (pawns, or a mate).
+    pub brilliant_max_alternative: f64,
     /// Miss: the opponent's previous move lost at least …
     pub miss_opponent_loss: f64,
     /// Miss: … and this move gives back at least this share of it …
@@ -150,20 +149,26 @@ pub struct Special {
     /// curve, at most Good. At low ratings even +9 is far from a sure win on the fitted curve,
     /// so allowing a mate there would otherwise read as a Mistake.
     pub decided_pawns: f64,
+    /// … except for a forced mate in at most this many moves: the losing side newly allowing one
+    /// makes a Mistake, the winning side letting its own go (no mate left after the move) a Miss.
+    pub decided_short_mate: i32,
+    /// Two searches disagree about a move (its own line before it, and the position after it) when
+    /// their expected points differ by more than this. The one after the move is believed then: it
+    /// looks further along the move that was played.
+    pub contradiction: f64,
 }
 
 impl Default for Special {
     fn default() -> Self {
-        // Tuned against the comparison set, round 1 (docs/review.md).
         Self {
             only_move_gap: 0.15,
             great_min_ep: 0.30,
             great_recaptures: false,
             great_choice_recaptures: true,
-            sacrifice_material: 2,
-            brilliant_min_after: 0.3,
-            brilliant_won: 3.0,
-            brilliant_alternative_gap: 1.0,
+            brilliant_offer: 1,
+            brilliant_max_loss: 0.02,
+            brilliant_min_after: -0.5,
+            brilliant_max_alternative: 12.0,
             miss_opponent_loss: 0.10,
             miss_share: 0.3,
             miss_max_after: 0.90,
@@ -171,6 +176,8 @@ impl Default for Special {
             miss_min_before: 0.60,
             generosity: 0.05,
             decided_pawns: 7.0,
+            decided_short_mate: 3,
+            contradiction: 0.05,
         }
     }
 }
@@ -178,6 +185,13 @@ impl Default for Special {
 /// Plays `moves` from the start position; `None` if a move is illegal. Returns the final
 /// position and whether it has no legal moves (mate or stalemate).
 pub fn play_line(initial_fen: Option<&str>, chess960: bool, moves: &[String]) -> Option<(Chess, bool)> {
+    let pos = play_through(initial_fen, chess960, moves, |_| {})?;
+    let over = pos.legal_moves().is_empty();
+    Some((pos, over))
+}
+
+/// The position after `moves`; `seen` gets every position on the way, the first and the last too.
+pub(crate) fn play_through(initial_fen: Option<&str>, chess960: bool, moves: &[String], mut seen: impl FnMut(&Chess)) -> Option<Chess> {
     let mode = if chess960 { CastlingMode::Chess960 } else { CastlingMode::Standard };
     let mut pos: Chess = match initial_fen {
         None => Chess::default(),
@@ -189,12 +203,13 @@ pub fn play_line(initial_fen: Option<&str>, chess960: bool, moves: &[String]) ->
             }
         }
     };
+    seen(&pos);
     for uci in moves {
         let m = parse_move(&pos, uci, mode)?;
         pos.play_unchecked(m);
+        seen(&pos);
     }
-    let over = pos.legal_moves().is_empty();
-    Some((pos, over))
+    Some(pos)
 }
 
 /// The class of a move: Best only for the engine's move or a move evaluated at least as well
@@ -287,6 +302,10 @@ pub struct MoveReview {
     pub is_key_moment: bool,
     pub accuracy: f64,
     pub phase: Phase,
+    /// The searches before and after the move contradict each other (`Special::contradiction`);
+    /// the analysis then searches the position after it again, deeper. Not stored.
+    #[serde(default, skip_serializing)]
+    pub contradicted: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -402,25 +421,60 @@ fn recaptures(previous: &Move, played: &Move) -> bool {
     previous.is_capture() && played.is_capture() && previous.to() == played.to()
 }
 
-/// Is `played` a sacrifice? The mover is down at least `threshold` pawns of material both after
-/// the opponent's reply and at the end of the line (four half-moves): offered and not won back.
-fn is_sacrifice(pos: &Chess, played: &Move, continuation: &[String], threshold: i32, mode: CastlingMode) -> bool {
-    let me = pos.turn();
-    let balance = |p: &Chess| material(p, me) - material(p, !me);
-    let before = balance(pos);
-    let mut p = pos.clone();
-    p.play_unchecked(*played);
-    let mut after_reply = None;
-    let mut last = balance(&p);
-    for (i, uci) in continuation.iter().take(4).enumerate() {
-        let Some(m) = parse_move(&p, uci, mode) else { break };
-        p.play_unchecked(m);
-        last = balance(&p);
-        if i == 0 {
-            after_reply = Some(last);
+fn piece_value(role: Role) -> i32 {
+    match role {
+        Role::Pawn => 1,
+        Role::Knight | Role::Bishop => 3,
+        Role::Rook => 5,
+        Role::Queen => 9,
+        Role::King => 100,
+    }
+}
+
+/// What the side to move wins on `square` when both sides keep taking there with the cheapest
+/// piece, as long as it pays. Legal moves only, so a pinned piece does not take.
+fn exchange(pos: &Chess, square: Square) -> i32 {
+    let moves = pos.legal_moves();
+    let Some(m) = moves.iter().filter(|m| m.is_capture() && m.to() == square).min_by_key(|m| piece_value(m.role())) else {
+        return 0;
+    };
+    let taken = m.capture().map_or(0, piece_value);
+    let mut next = pos.clone();
+    next.play_unchecked(*m);
+    (taken - exchange(&next, square)).max(0)
+}
+
+/// The pieces (no pawns) the side to move can win by a capture, with what each brings after
+/// the exchange on its square.
+fn winnable_pieces(pos: &Chess) -> Vec<(Square, i32)> {
+    let mut out: Vec<(Square, i32)> = Vec::new();
+    for m in pos.legal_moves().iter().filter(|m| m.capture().is_some_and(|role| role != Role::Pawn)) {
+        let mut next = pos.clone();
+        next.play_unchecked(*m);
+        let gain = m.capture().map_or(0, piece_value) - exchange(&next, m.to());
+        match out.iter_mut().find(|(square, _)| *square == m.to()) {
+            Some(entry) => entry.1 = entry.1.max(gain),
+            None => out.push((m.to(), gain)),
         }
     }
-    after_reply.is_some_and(|r| r <= before - threshold) && last <= before - threshold
+    out.retain(|(_, gain)| *gain > 0);
+    out
+}
+
+/// Does `played` offer a piece: can the opponent win one that is worth at least `least` more
+/// than the move took? Whether it is wise to take it does not matter. A piece that stood there to
+/// be won just the same after the mover's previous move (`earlier`: the position then) is
+/// only left hanging, not offered.
+fn offers_a_piece(pos: &Chess, played: &Move, after: &Chess, earlier: Option<&Chess>, least: i32) -> bool {
+    let me = pos.turn();
+    let balance = |p: &Chess| material(p, me) - material(p, !me);
+    let took = balance(after) - balance(pos);
+    let offered: Vec<_> = winnable_pieces(after).into_iter().filter(|(_, gain)| gain - took >= least).collect();
+    if offered.is_empty() {
+        return false;
+    }
+    let before = earlier.map(winnable_pieces).unwrap_or_default();
+    offered.iter().any(|(square, gain)| *square == played.to() || !before.iter().any(|(s, g)| s == square && g >= gain))
 }
 
 /// Each position's value: mate or draw on the board, else the engine's best line.
@@ -540,27 +594,24 @@ pub fn review(
         let ep_before = ep_value(Value::Score(best.score), rating);
         let played_uci = &input.moves[i];
         let is_best = best_uci.as_deref().is_some_and(|b| same_move(pos, b, played_uci, mode));
-        // Prefer the played move's own line of this search (same depth as the best line).
-        let own_line = lines.iter().find(|l| l.pv.first().is_some_and(|m| same_move(pos, m, played_uci, mode)));
-        let ep_after = match own_line {
-            Some(line) => ep_value(Value::Score(line.score), rating),
-            None => match values[i + 1] {
-                Value::Score(s) => model.ep(s.flip(), rating),
-                Value::Mated => 1.0,
-                Value::Draw => 0.5,
-            },
+        // Prefer the played move's own line of this search (same depth as the best line), unless
+        // the search of the position after it says something clearly different (a mate that is not
+        // there, for example). The engine's first choice keeps its line: the two scores of a
+        // comparison then still come from one search.
+        let score_after_move = match values[i + 1] {
+            Value::Score(s) => s.flip(),
+            Value::Mated => Score::Mate(1),
+            Value::Draw => Score::Cp(0),
         };
+        let searched = lines.iter().find(|l| l.pv.first().is_some_and(|m| same_move(pos, m, played_uci, mode)));
+        let contradicted = !is_best
+            && searched.is_some_and(|l| (model.ep(l.score, rating) - model.ep(score_after_move, rating)).abs() > special.contradiction);
+        let own_line = searched.filter(|_| !contradicted);
+        let score_after = own_line.map_or(score_after_move, |l| l.score);
+        let ep_after = model.ep(score_after, rating);
         let ep_loss = if is_best { 0.0 } else { (ep_before - ep_after).max(0.0) };
 
         let legal = pos.legal_moves().len();
-        let score_after = match own_line {
-            Some(line) => line.score,
-            None => match values[i + 1] {
-                Value::Score(s) => s.flip(),
-                Value::Mated => Score::Mate(1),
-                Value::Draw => Score::Cp(0),
-            },
-        };
         let mut class = move_class(is_best, best.score, score_after, ep_loss, thresholds);
 
         // Decided: the same side stands clearly better before and after the move.
@@ -572,6 +623,16 @@ pub fn review(
             class = class_for_loss(loss, thresholds);
             if class.is_problem() {
                 class = MoveClass::Good;
+            }
+            // Lost, but no mate was forced yet, and now a short one is.
+            let mated_soon = matches!(score_after, Score::Mate(n) if (-special.decided_short_mate..0).contains(&n));
+            if mated_soon && !matches!(best.score, Score::Mate(_)) {
+                class = MoveClass::Mistake;
+            }
+            // Won, with a short mate on the board, and after the move there is no forced mate left.
+            let mate_on_board = matches!(best.score, Score::Mate(n) if (1..=special.decided_short_mate).contains(&n));
+            if mate_on_board && !matches!(score_after, Score::Mate(_)) {
+                class = MoveClass::Miss;
             }
         }
 
@@ -613,27 +674,20 @@ pub fn review(
             if is_only_move && ep_before >= special.great_min_ep - g && (special.great_recaptures || !recapture) {
                 class = MoveClass::Great;
             }
-            // Brilliant: a sound sacrifice among the best moves, that leaves the mover better
-            // (not only level), is needed (the next best move is clearly worse) and does not
-            // come in a game that is already won. In pawns, not expected points: at low ratings
-            // even +8 is far from 1.
-            if ep_loss <= thresholds.excellent && !in_book {
-                let continuation = input.lines.get(i + 1).and_then(|l| l.first()).map(|l| l.pv.as_slice()).unwrap_or(&[]);
-                let alternative = lines
-                    .iter()
-                    .find(|l| !l.pv.first().is_some_and(|m| same_move(pos, m, played_uci, mode)))
-                    .map(|l| pawns(l.score));
-                let after = own_line.map(|l| pawns(l.score)).unwrap_or_else(|| pawns(best.score));
-                // The mover's previous turn (same side to move).
-                let earlier = i.checked_sub(2).and_then(|j| input.lines.get(j)).and_then(|l| l.first()).map(|l| pawns(l.score));
-                let won = earlier.is_some_and(|e| e >= special.brilliant_won) || alternative.is_some_and(|a| a >= special.brilliant_won);
-                if is_sacrifice(pos, played, continuation, special.sacrifice_material, mode)
-                    && after >= special.brilliant_min_after
-                    && alternative.is_none_or(|a| after - a >= special.brilliant_alternative_gap)
-                    && !won
-                {
-                    class = MoveClass::Brilliant;
-                }
+            // Brilliant: a piece is offered, taken or not, and the move is still (nearly) the
+            // best one. It need not be the only good move, nor come before the game is won; only
+            // where another move wins outright anyway it is none. Not out of check.
+            let alternative = lines
+                .iter()
+                .find(|l| !l.pv.first().is_some_and(|m| same_move(pos, m, played_uci, mode)))
+                .map(|l| pawns(l.score));
+            if ep_loss <= special.brilliant_max_loss
+                && after_pawns >= special.brilliant_min_after
+                && alternative.is_none_or(|a| a < special.brilliant_max_alternative)
+                && !pos.is_check()
+                && offers_a_piece(pos, played, after, i.checked_sub(1).map(|j| &positions[j]), special.brilliant_offer)
+            {
+                class = MoveClass::Brilliant;
             }
         }
 
@@ -655,6 +709,7 @@ pub fn review(
             is_key_moment: false,
             accuracy: accuracy::move_accuracy(mover_before, mover_after),
             phase: phase_of(i),
+            contradicted,
         });
     }
 
